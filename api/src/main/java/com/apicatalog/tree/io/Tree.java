@@ -1,6 +1,5 @@
 package com.apicatalog.tree.io;
 
-import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -25,9 +24,9 @@ public final class Tree {
      * @param <T>    the type of the resulting tree structure
      * @param parser the source parser used to read input
      * @return the parsed tree structure
-     * @throws IOException if an I/O error occurs during parsing
+     * @throws UncheckedIOException if an I/O error occurs during parsing
      */
-    public static <T> T read(TreeParser parser) throws IOException {
+    public static <T> T read(TreeParser parser) throws UncheckedIOException {
         return (T) read(parser, new NativeComposer<T>());
     }
 
@@ -39,9 +38,9 @@ public final class Tree {
      * @param parser   the source parser used to read input
      * @param composer the target composer used to assemble the tree
      * @return the composed tree structure
-     * @throws IOException if an I/O error occurs during parsing
+     * @throws UncheckedIOException if an I/O error occurs during parsing
      */
-    public static <T> T read(TreeParser parser, TreeComposer<T> composer) throws IOException {
+    public static <T> T read(TreeParser parser, TreeComposer<T> composer) throws UncheckedIOException {
         parser.parse(composer::accept);
         return composer.compose();
     }
@@ -53,9 +52,9 @@ public final class Tree {
      * @param <T>     the type of the tree node
      * @param node    the tree structure to serialize
      * @param emitter the target emitter
-     * @throws IOException if an I/O error occurs during emission
+     * @throws UncheckedIOException if an I/O error occurs during emission
      */
-    public static <T> void write(T node, TreeEmitter emitter) throws IOException {
+    public static <T> void write(T node, TreeEmitter emitter) throws UncheckedIOException {
         write(new NativeTraverser(node), emitter);
     }
 
@@ -64,14 +63,10 @@ public final class Tree {
      *
      * @param traverser the source traverser
      * @param emitter   the target emitter
-     * @throws IOException if an I/O error occurs during the process
+     * @throws UncheckedIOException if an I/O error occurs during the process
      */
-    public static void write(TreeTraverser<?> traverser, TreeEmitter emitter) throws IOException {
-        try {
+    public static void write(TreeTraverser<?> traverser, TreeEmitter emitter) throws UncheckedIOException {
             traverser.traverse(emitter::accept);
-        } catch (UncheckedIOException e) {
-            throw e.getCause();
-        }
     }
 
     /**
@@ -79,14 +74,10 @@ public final class Tree {
      *
      * @param parser  the source parser
      * @param emitter the target emitter
-     * @throws IOException if an I/O error occurs during the copy
+     * @throws UncheckedIOException if an I/O error occurs during the copy
      */
-    public static void copy(TreeParser parser, TreeEmitter emitter) throws IOException {
-        try {
+    public static void copy(TreeParser parser, TreeEmitter emitter) throws UncheckedIOException {
             parser.parse(emitter::accept);
-        } catch (UncheckedIOException e) {
-            throw e.getCause();
-        }
     }
 
     /**

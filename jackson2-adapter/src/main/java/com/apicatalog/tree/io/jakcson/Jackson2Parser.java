@@ -3,6 +3,7 @@ package com.apicatalog.tree.io.jakcson;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -48,7 +49,7 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
     }
 
     @Override
-    public Event next() throws IOException {
+    public Event next() {
 
         context = contexts.peek();
 
@@ -57,6 +58,8 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
             contexts.push(NodeContext.ELEMENT);
         }
 
+        try {
+        
         return switch (parser.nextToken()) {
         case START_OBJECT -> {
             contexts.push(NodeContext.FIRST_ENTRY_KEY);
@@ -133,6 +136,9 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
                 """.formatted(parser.currentToken()));
 
         };
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
