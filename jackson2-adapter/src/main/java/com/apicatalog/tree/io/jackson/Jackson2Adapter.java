@@ -1,4 +1,4 @@
-package com.apicatalog.tree.io.jakcson;
+package com.apicatalog.tree.io.jackson;
 
 import java.util.Set;
 
