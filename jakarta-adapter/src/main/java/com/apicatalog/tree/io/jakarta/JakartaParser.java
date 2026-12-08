@@ -3,6 +3,7 @@ package com.apicatalog.tree.io.jakarta;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Reader;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -33,6 +34,10 @@ public final class JakartaParser implements TreeParser, TreeProcessor, Closeable
 
     public static JakartaParser newParser(InputStream is, JsonParserFactory factory) {
         return new JakartaParser(factory.createParser(is));
+    }
+
+    public static JakartaParser newParser(Reader reader, JsonParserFactory factory) {
+        return new JakartaParser(factory.createParser(reader));
     }
 
     @Override
