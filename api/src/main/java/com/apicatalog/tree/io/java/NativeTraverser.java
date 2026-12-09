@@ -46,6 +46,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
     private NodeType currentNodeType;
     private NodeContext currentNodeContext;
+    private int currentNodeDimension;
 
     public NativeTraverser(Object node) {
         this(node, new ArrayDeque<>(), null);
@@ -65,6 +66,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         this.stack.push(node);
         this.currentNode = node;
         this.currentNodeContext = NodeContext.ROOT;
+        this.currentNodeDimension = -1;
     }
 
     @Override
@@ -106,22 +108,36 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             item = stack.peek();
         }
 
+        // reset structural dimension
+        currentNodeDimension = -1;
+
         // map or collection iterator
         if (item instanceof Iterator<?> it) {
 
             if (!it.hasNext()) {
                 stack.pop(); // remove iterator
                 currentNode = stack.pop();
-                currentNodeType = switch (currentNode) {
-                case Collection<?> col -> NodeType.SEQUENCE;
-                case Map<?, ?> map -> NodeType.MAP;
+                // TODO revert dimension for end event?
+                switch (currentNode) {
+                case Collection<?> col -> {
+                    currentNodeType = NodeType.SEQUENCE;
+                    currentNodeDimension = col.size();
+                }
+                case Map<?, ?> map -> {
+                    currentNodeType = NodeType.MAP;
+                    currentNodeDimension = map.size();
+                }
+                case Object[] array -> {
+                    currentNodeType = NodeType.SEQUENCE;
+                    currentNodeDimension = array.length;
+                }
                 default -> {
-                    if (currentNode != null && currentNode.getClass().isArray()) {
-                        yield NodeType.SEQUENCE;
+                    if (currentNode != null && currentNode.getClass().isArray() && currentNode.getClass().getComponentType().isPrimitive()) {
+                        currentNodeType = NodeType.SEQUENCE;
                     }
                     throw new IllegalStateException();
                 }
-                };
+                }
                 currentNodeContext = (NodeContext) stack.pop();
                 depth -= 1;
                 return (Event) stack.pop();
@@ -170,9 +186,10 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(col);
             stack.push(col.iterator());
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = col.size();
             yield Event.BEGIN_SEQUENCE;
         }
         case Map<?, ?> map -> {
@@ -190,6 +207,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
             depth += 1;
             currentNodeType = NodeType.MAP;
+            currentNodeDimension = map.size();
             yield Event.BEGIN_MAP;
         }
 
@@ -205,7 +223,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(primitives);
             stack.push(primitiveArrayIterator(primitives));
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
             yield Event.BEGIN_SEQUENCE;
@@ -218,9 +236,10 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(array);
             stack.push(arrayIterator(array));
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = array.length;
             yield Event.BEGIN_SEQUENCE;
         }
 
@@ -253,6 +272,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         this.visited = 0;
         this.currentNode = node;
         this.currentNodeContext = NodeContext.ROOT;
+        this.currentNodeDimension = -1;
     }
 
     /** Gets the total number of nodes visited so far. */
@@ -335,8 +355,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
     @Override
     public int dimension() {
-        // FIXME it's on stack
-        return -1;
+        return currentNodeDimension;
     }
 
     @Override
