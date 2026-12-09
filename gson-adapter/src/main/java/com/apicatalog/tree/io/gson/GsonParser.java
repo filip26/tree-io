@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -25,8 +26,8 @@ import com.google.gson.stream.JsonReader;
  * A {@link TreeParser} reading a JSON document using the Gson streaming API
  * ({@link JsonReader}).
  * <p>
- * The document is read the same way as by the given {@link Gson} instance,
- * e.g. {@code gson.fromJson(json, Object.class)}: numbers are typed by its
+ * The document is read the same way as by the given {@link Gson} instance, e.g.
+ * {@code gson.fromJson(json, Object.class)}: numbers are typed by its
  * object-to-number strategy (see {@link GsonBuilder#setObjectToNumberStrategy})
  * and, when the parser creates the {@link JsonReader}, its strictness is
  * applied. With Gson's defaults, all numbers are read as {@link Double}; use
@@ -51,9 +52,8 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
 
     /**
      * Constructs a new parser reading from the given {@link JsonReader}, typing
-     * numbers as the given {@link Gson} instance does. The reader is used as
-     * is: create it with {@link Gson#newJsonReader} to apply the instance's
-     * strictness.
+     * numbers as the given {@link Gson} instance does. The reader is used as is:
+     * create it with {@link Gson#newJsonReader} to apply the instance's strictness.
      *
      * @param reader the Gson JSON reader to read from
      * @param gson   the Gson instance whose settings are used to read values
@@ -89,8 +89,7 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
      * given {@link Gson} instance.
      *
      * @param reader the reader to read from
-     * @param gson   the Gson instance whose settings are used to read the
-     *               document
+     * @param gson   the Gson instance whose settings are used to read the document
      * @return a new parser instance
      */
     public static GsonParser newParser(Reader reader, Gson gson) {
@@ -103,7 +102,7 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     @Override
-    public Event next() throws IOException {
+    public Event next() {
 
         context = contexts.peek();
 
@@ -112,76 +111,80 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
             contexts.push(NodeContext.ELEMENT);
         }
 
-        return switch (reader.peek()) {
-        case BEGIN_OBJECT -> {
-            reader.beginObject();
-            contexts.push(NodeContext.FIRST_ENTRY_KEY);
-            nodeType = NodeType.MAP;
-            yield Event.BEGIN_MAP;
-        }
-        case END_OBJECT -> {
-            reader.endObject();
-            contexts.pop();
-            this.context = contexts.peek();
-            nodeType = NodeType.MAP;
-            yield Event.END_MAP;
-        }
-        case BEGIN_ARRAY -> {
-            reader.beginArray();
-            contexts.push(NodeContext.FIRST_ELEMENT);
-            nodeType = NodeType.SEQUENCE;
-            yield Event.BEGIN_SEQUENCE;
-        }
-        case END_ARRAY -> {
-            reader.endArray();
-            contexts.pop();
-            this.context = contexts.peek();
-            nodeType = NodeType.SEQUENCE;
-            yield Event.END_SEQUENCE;
-        }
-        case NAME -> {
-            if (NodeContext.FIRST_ENTRY_KEY == contexts.peek()) {
-                contexts.pop();
-                contexts.push(NodeContext.ENTRY_VALUE);
-            } else if (NodeContext.ENTRY_VALUE == context) {
-                context = NodeContext.ENTRY_KEY;
-            } else {
-                throw new IllegalStateException();
+        try {
+            return switch (reader.peek()) {
+            case BEGIN_OBJECT -> {
+                reader.beginObject();
+                contexts.push(NodeContext.FIRST_ENTRY_KEY);
+                nodeType = NodeType.MAP;
+                yield Event.BEGIN_MAP;
             }
-            nodeType = NodeType.STRING;
-            scalar = reader.nextName();
-            yield Event.SCALAR;
+            case END_OBJECT -> {
+                reader.endObject();
+                contexts.pop();
+                this.context = contexts.peek();
+                nodeType = NodeType.MAP;
+                yield Event.END_MAP;
+            }
+            case BEGIN_ARRAY -> {
+                reader.beginArray();
+                contexts.push(NodeContext.FIRST_ELEMENT);
+                nodeType = NodeType.SEQUENCE;
+                yield Event.BEGIN_SEQUENCE;
+            }
+            case END_ARRAY -> {
+                reader.endArray();
+                contexts.pop();
+                this.context = contexts.peek();
+                nodeType = NodeType.SEQUENCE;
+                yield Event.END_SEQUENCE;
+            }
+            case NAME -> {
+                if (NodeContext.FIRST_ENTRY_KEY == contexts.peek()) {
+                    contexts.pop();
+                    contexts.push(NodeContext.ENTRY_VALUE);
+                } else if (NodeContext.ENTRY_VALUE == context) {
+                    context = NodeContext.ENTRY_KEY;
+                } else {
+                    throw new IllegalStateException();
+                }
+                nodeType = NodeType.STRING;
+                scalar = reader.nextName();
+                yield Event.SCALAR;
+            }
+            case STRING -> {
+                nodeType = NodeType.STRING;
+                scalar = reader.nextString();
+                yield Event.SCALAR;
+            }
+            case NUMBER -> {
+                nodeType = NodeType.NUMBER;
+                scalar = (Number) valueAdapter.read(reader);
+                yield Event.SCALAR;
+            }
+            case BOOLEAN -> {
+                nodeType = reader.nextBoolean() ? NodeType.TRUE : NodeType.FALSE;
+                yield Event.SCALAR;
+            }
+            case NULL -> {
+                reader.nextNull();
+                nodeType = NodeType.NULL;
+                yield Event.SCALAR;
+            }
+            // Gson signals the end of input with END_DOCUMENT, never with null
+            case END_DOCUMENT -> {
+                nodeType = null;
+                context = contexts.peek();
+                yield null;
+            }
+            default -> throw new IllegalStateException(
+                    """
+                    Unsupported token=%s
+                    """.formatted(reader.peek()));
+            };
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read input during parsing", e);
         }
-        case STRING -> {
-            nodeType = NodeType.STRING;
-            scalar = reader.nextString();
-            yield Event.SCALAR;
-        }
-        case NUMBER -> {
-            nodeType = NodeType.NUMBER;
-            scalar = (Number) valueAdapter.read(reader);
-            yield Event.SCALAR;
-        }
-        case BOOLEAN -> {
-            nodeType = reader.nextBoolean() ? NodeType.TRUE : NodeType.FALSE;
-            yield Event.SCALAR;
-        }
-        case NULL -> {
-            reader.nextNull();
-            nodeType = NodeType.NULL;
-            yield Event.SCALAR;
-        }
-        // Gson signals the end of input with END_DOCUMENT, never with null
-        case END_DOCUMENT -> {
-            nodeType = null;
-            context = contexts.peek();
-            yield null;
-        }
-        default -> throw new IllegalStateException(
-                """
-                Unsupported token=%s
-                """.formatted(reader.peek()));
-        };
     }
 
     @Override
