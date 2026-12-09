@@ -18,11 +18,9 @@ import com.apicatalog.tree.io.TreeProcessor;
 import co.nstant.in.cbor.CborException;
 import co.nstant.in.cbor.decoder.AbstractDecoder;
 import co.nstant.in.cbor.decoder.ByteStringDecoder;
-import co.nstant.in.cbor.decoder.NegativeIntegerDecoder;
 import co.nstant.in.cbor.decoder.SpecialDecoder;
 import co.nstant.in.cbor.decoder.TagDecoder;
 import co.nstant.in.cbor.decoder.UnicodeStringDecoder;
-import co.nstant.in.cbor.decoder.UnsignedIntegerDecoder;
 import co.nstant.in.cbor.model.MajorType;
 import co.nstant.in.cbor.model.SimpleValueType;
 import co.nstant.in.cbor.model.SpecialType;
@@ -156,11 +154,6 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             switch (majorType) {
             case MAP:
                 var dimension = decoder.dimension(symbol);
-
-                if (dimension != -1) {
-                    dimension *= 2;
-                }
-
                 structures.push(new Structure(NodeType.MAP, dimension));
                 nodeType = NodeType.MAP;
                 return Event.BEGIN_MAP;
@@ -213,8 +206,8 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                         default -> throw new IllegalArgumentException();
                         };
                     }
-                    // TODO
-                    break;
+                    throw new IllegalArgumentException(
+                            "Unsupported CBOR special type=" + special + ", major type=" + majorType);
 
                 case SIMPLE_VALUE:
                     var simpleValueType = SimpleValueType.ofByte(symbol);
@@ -354,7 +347,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
 
         boolean isComplete() {
-            return dimension == counter;
+            return (type == NodeType.MAP ? (2 * dimension) : dimension) == counter;
         }
 
         NodeContext context() {
