@@ -124,7 +124,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
             next(context);
             return;
         }
-        throw new IllegalStateException();
+        throw new IllegalStateException("Unexpected map end event, procesing=" + stack.peek());
     }
 
     @Override
@@ -138,7 +138,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
             next(context);
             return;
         }
-        throw new IllegalStateException();
+        throw new IllegalStateException("Unexpected map end event, procesing=" + stack.peek());
     }
 
     @SuppressWarnings("unchecked")

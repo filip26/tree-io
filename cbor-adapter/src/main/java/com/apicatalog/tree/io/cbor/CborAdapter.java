@@ -5,21 +5,7 @@ import java.util.Set;
 import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeType;
 
-/**
- * An implementation for the {@code co.nstant.in.cbor.model.DataItem} object
- * model, which represents CBOR (Concise Binary Object Representation) data.
- * <p>
- * This adapter allows the generic tree processing framework to read and
- * interpret CBOR structures. It is implemented as a singleton and can be
- * accessed via the {@link #instance()} method.
- * </p>
- * <p>
- * As CBOR supports a wider range of key types than JSON, this adapter correctly
- * reports support for non-string keys in map structures.
- * </p>
- */
-@Deprecated
-public class CborAdapter {
+class CborAdapter {
 
     static final Features FEATURES = new Features(
             // keys

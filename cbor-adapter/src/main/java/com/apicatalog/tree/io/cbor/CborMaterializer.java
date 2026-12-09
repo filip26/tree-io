@@ -1,7 +1,5 @@
 package com.apicatalog.tree.io.cbor;
 
-import com.apicatalog.tree.io.TreeGenerator;
-import com.apicatalog.tree.io.java.JavaTreeTraverser;
 
 import co.nstant.in.cbor.model.DataItem;
 
