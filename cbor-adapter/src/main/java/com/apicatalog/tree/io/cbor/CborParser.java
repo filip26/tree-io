@@ -110,12 +110,12 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     @Override
     public Event next() {
 
+        // Fire end events for map and sequence when completed
         if (structures.peek().isComplete()) {
 
-            var struct = structures.pop();
-            nodeType = struct.type;
-
+            nodeType = structures.pop().type;
             nodeContext = structures.peek().context();
+
             structures.peek().plusOne();
 
             return switch (nodeType) {
@@ -153,8 +153,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         try {
             switch (majorType) {
             case MAP:
-                var dimension = decoder.dimension(symbol);
-                structures.push(new Structure(NodeType.MAP, dimension));
+                structures.push(new Structure(NodeType.MAP, decoder.dimension(symbol)));
                 nodeType = NodeType.MAP;
                 return Event.BEGIN_MAP;
 
@@ -193,9 +192,9 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 switch (special) {
                 case BREAK:
+                    // Fire end events for map and sequence when dimension is unknown
                     if (structures.peek().dimension == -1) {
-                        var struct = structures.pop();
-                        nodeType = struct.type;
+                        nodeType = structures.pop().type;
                         nodeContext = structures.peek().context();
 
                         structures.peek().plusOne();
