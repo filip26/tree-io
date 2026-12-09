@@ -51,18 +51,6 @@ public interface TreeTraverser<T> extends TreeCursor, Iterator<Event> {
 
     void comparator(Comparator<Entry<?, ?>> entryComparator);
 
-    /**
-     * Returns the number of elements contained in the current structural node.
-     * <p>
-     * This method is only valid when the current {@link NodeType} represents a
-     * collection (e.g., MAP or SEQUENCE).
-     * </p>
-     *
-     * @return the number of elements in the current structure
-     * @throws IllegalStateException if the current node is not a MAP or SEQUENCE
-     */
-    int structureSize();
-
     // TODO skipMap, skipSequence, skipEntryValue
 
 }

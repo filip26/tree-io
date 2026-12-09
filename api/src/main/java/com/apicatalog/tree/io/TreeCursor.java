@@ -52,4 +52,18 @@ public interface TreeCursor {
      */
     NodeContext context();
 
+    /**
+     * Returns the number of elements contained in the current structural node.
+     * <p>
+     * This method is only valid when the current {@link #nodeType()} represents a
+     * collection (e.g., MAP or SEQUENCE).
+     * </p>
+     *
+     * @return the number of elements in the current structure or {@code -1} when
+     *         undefined
+     * @throws IllegalStateException if the current node is not a MAP or SEQUENCE
+     */
+    default long dimension() {
+        return -1;
+    }
 }

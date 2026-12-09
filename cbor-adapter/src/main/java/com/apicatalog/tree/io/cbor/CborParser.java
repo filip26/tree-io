@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -14,7 +15,6 @@ import com.apicatalog.tree.io.Tree.NodeType;
 import com.apicatalog.tree.io.TreeParser;
 import com.apicatalog.tree.io.TreeProcessor;
 
-import co.nstant.in.cbor.CborDecoder;
 import co.nstant.in.cbor.CborException;
 import co.nstant.in.cbor.decoder.AbstractDecoder;
 import co.nstant.in.cbor.decoder.ByteStringDecoder;
@@ -29,21 +29,15 @@ import co.nstant.in.cbor.model.SpecialType;
 
 public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
-    private final InputStream stream;
+    private final InputStream is;
     private final Deque<Structure> structures;
+
+    private final ScalarDecoder decoder;
+    private final TagDecoder tagDecoder;
 
     private NodeContext nodeContext;
     private NodeType nodeType;
     private Object scalar;
-
-    private final UnsignedIntegerDecoder unsignedIntegerDecoder;
-    private final NegativeIntegerDecoder negativeIntegerDecoder;
-    private final ByteStringDecoder byteStringDecoder;
-    private final UnicodeStringDecoder unicodeStringDecoder;
-    private final TagDecoder tagDecoder;
-    private final SpecialDecoder specialDecoder;
-
-    private final Decoder decoder;
 
     private boolean autoDecodeRationalNumbers = true;
     private boolean autoDecodeLanguageTaggedStrings = true;
@@ -53,20 +47,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     public CborParser(InputStream stream, Deque<NodeType> nodes) {
-        this.stream = stream;
+        this.is = stream;
         this.structures = new ArrayDeque<Structure>();
 
-        // TODO move to 'scalar' decoder
-        this.unsignedIntegerDecoder = new UnsignedIntegerDecoder(null, stream);
-        this.negativeIntegerDecoder = new NegativeIntegerDecoder(null, stream);
-        this.byteStringDecoder = new ByteStringDecoder(null, stream);
-        this.unicodeStringDecoder = new UnicodeStringDecoder(null, stream);
-        this.tagDecoder = new TagDecoder(null, stream);
-        this.specialDecoder = new SpecialDecoder(null, stream);
+        this.decoder = new ScalarDecoder(stream);
+        this.tagDecoder = new TagDecoder(null, is);
+        ;
 
-        this.decoder = new Decoder(null, stream);
-
-//        nodes.push(Nod);
         this.structures.push(new Structure(null, -1L));
     }
 
@@ -103,18 +90,23 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return structures.peek().counter;
     }
 
+    @Override
     public long dimension() {
         return structures.peek().dimension;
     }
 
     @Override
     public void close() throws IOException {
-        stream.close();
+        is.close();
     }
 
     @Override
     public Features features() {
         return CborAdapter.FEATURES;
+    }
+
+    public long[] tags() {
+        return null; // TODO
     }
 
     @Override
@@ -123,11 +115,10 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         if (structures.peek().isComplete()) {
 
             var struct = structures.pop();
+            nodeType = struct.type;
 
             nodeContext = structures.peek().context();
             structures.peek().plusOne();
-
-            nodeType = struct.type;
 
             return switch (nodeType) {
             case SEQUENCE -> Event.END_SEQUENCE;
@@ -139,7 +130,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         int symbol;
 
         try {
-            symbol = stream.read();
+            symbol = is.read();
 
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -180,25 +171,25 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 return Event.BEGIN_SEQUENCE;
 
             case BYTE_STRING:
-                scalar = byteStringDecoder.decode(symbol).getBytes();
+                scalar = decoder.binaryValue(symbol);
                 nodeType = NodeType.BINARY;
                 structures.peek().plusOne();
                 return Event.SCALAR;
 
             case UNICODE_STRING:
-                scalar = unicodeStringDecoder.decode(symbol).getString();
+                scalar = decoder.stringValue(symbol);
                 nodeType = NodeType.STRING;
                 structures.peek().plusOne();
                 return Event.SCALAR;
 
             case UNSIGNED_INTEGER:
-                scalar = unsignedIntegerDecoder.decode(symbol).getValue();
+                scalar = decoder.unsignedIntegerValue(symbol);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
 
             case NEGATIVE_INTEGER:
-                scalar = negativeIntegerDecoder.decode(symbol).getValue();
+                scalar = decoder.negativeIntegerValue(symbol);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
@@ -211,9 +202,9 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 case BREAK:
                     if (structures.peek().dimension == -1) {
                         var struct = structures.pop();
-                        structures.peek().plusOne();
-
                         nodeType = struct.type;
+
+                        structures.peek().plusOne();
 
                         return switch (nodeType) {
                         case SEQUENCE -> Event.END_SEQUENCE;
@@ -295,14 +286,35 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return null;
     }
 
-    public long[] tags() {
-        return null; // TODO
-    }
+    private static class ScalarDecoder extends AbstractDecoder<Object> {
 
-    private static class Decoder extends AbstractDecoder<Object> {
+        private static final BigInteger MINUS_ONE = BigInteger.valueOf(-1);
 
-        public Decoder(CborDecoder decoder, InputStream is) {
-            super(decoder, is);
+        private final ByteStringDecoder byteStringDecoder;
+        private final UnicodeStringDecoder unicodeStringDecoder;
+        private final SpecialDecoder specialDecoder;
+
+        public ScalarDecoder(InputStream is) {
+            super(null, is);
+            this.byteStringDecoder = new ByteStringDecoder(null, is);
+            this.unicodeStringDecoder = new UnicodeStringDecoder(null, is);
+            this.specialDecoder = new SpecialDecoder(null, is);
+        }
+
+        public String stringValue(int symbol) throws CborException {
+            return unicodeStringDecoder.decode(symbol).getString();
+        }
+
+        public byte[] binaryValue(int symbol) throws CborException {
+            return byteStringDecoder.decode(symbol).getBytes();
+        }
+
+        public BigInteger unsignedIntegerValue(int initialByte) throws CborException {
+            return getLengthAsBigInteger(initialByte);
+        }
+
+        public BigInteger negativeIntegerValue(int initialByte) throws CborException {
+            return MINUS_ONE.subtract(getLengthAsBigInteger(initialByte));
         }
 
         public long dimension(int initial) {
@@ -315,8 +327,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
         @Override
         public Object decode(int initialByte) throws CborException {
-            // TODO Auto-generated method stub
-            return null;
+            throw new UnsupportedOperationException();
         }
     }
 
@@ -369,5 +380,4 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return "Structure[" + type + ", dimension=" + dimension + ", counter=" + counter + "]";
         }
     }
-
 }

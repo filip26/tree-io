@@ -334,9 +334,9 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     @Override
-    public int structureSize() {
-        // TODO Auto-generated method stub
-        return 0;
+    public long dimension() {
+        // FIXME it's on stack
+        return -1;
     }
 
     @Override

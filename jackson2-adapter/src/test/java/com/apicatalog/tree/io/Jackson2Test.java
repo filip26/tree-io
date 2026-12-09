@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -34,8 +33,7 @@ class Jackson2Test {
 
         Object tree = null;
 
-        try (var parser = Jackson2Parser.newParser(new ByteArrayInputStream(getResource(name).getBytes()),
-                FACTORY)) {
+        try (var parser = Jackson2Parser.newParser(Jackson2Test.class.getResourceAsStream(name), FACTORY)) {
             tree = Tree.read(parser);
         }
 
@@ -53,8 +51,9 @@ class Jackson2Test {
 
         return Stream.of(new File(url.getPath()).listFiles())
                 .filter(File::isFile)
-                .map(File::getName)
-                .filter(name -> name.endsWith(".json"));
+                .map(File::getName)                
+                .filter(name -> name.endsWith(".json"))
+                .sorted();
     }
 
     static String getResource(String name) throws IOException {
