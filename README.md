@@ -28,6 +28,7 @@
 **Tree I/O API**           | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-api.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-api) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-api/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-api) 
  Jakarta JSON API      | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-jakarta.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-jakarta) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-jakarta/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-jakarta) 
  Jackson 2 Tree Model  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-jackson2.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-jackson2) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-jackson2/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-jackson2) 
+ Gson  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-gson.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-gson) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-gson/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-gson) 
  CBOR                  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-cbor.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-cbor) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-cbor/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-cbor) 
 
 ## 📦 Artifacts
@@ -42,17 +43,24 @@
 
 <!-- Available adapters: include the one(s) matching your use case -->
 
-<!-- Jakarta JSON adapter -->
-<dependency>
-    <groupId>com.apicatalog</groupId>
-    <artifactId>tree-io-jakarta</artifactId>
-    <version>${tree-io.version}</version>
-</dependency>
-
 <!-- Jackson 2 adapter -->
 <dependency>
     <groupId>com.apicatalog</groupId>
     <artifactId>tree-io-jackson2</artifactId>
+    <version>${tree-io.version}</version>
+</dependency>
+
+<!-- Gson adapter -->
+<dependency>
+    <groupId>com.apicatalog</groupId>
+    <artifactId>tree-io-gson</artifactId>
+    <version>${tree-io.version}</version>
+</dependency>
+
+<!-- Jakarta JSON adapter -->
+<dependency>
+    <groupId>com.apicatalog</groupId>
+    <artifactId>tree-io-jakarta</artifactId>
     <version>${tree-io.version}</version>
 </dependency>
 
