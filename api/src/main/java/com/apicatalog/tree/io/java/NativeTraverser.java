@@ -132,6 +132,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
                     currentNodeDimension = array.length;
                 }
                 default -> {
+                    // TODO revise, the array above should grab it all
                     if (it instanceof PrimitiveArrayIternator primitiveArray) {
                         currentNodeType = NodeType.SEQUENCE;
                         currentNodeDimension = primitiveArray.length;
