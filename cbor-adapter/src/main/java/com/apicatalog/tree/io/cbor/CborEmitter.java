@@ -21,72 +21,72 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     @Override
     public void nullValue(NodeContext context) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void booleanValue(NodeContext context, boolean value) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void stringValue(NodeContext context, String value) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void numericValue(NodeContext context, BigInteger value) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void numericValue(NodeContext context, BigDecimal value) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void binaryValue(NodeContext context, byte[] value) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
-    public void beginMap(NodeContext context) {
+    public void beginMap(NodeContext context, int dimension) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void endMap(NodeContext context) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
-    public void beginSequence(NodeContext context) {
+    public void beginSequence(NodeContext context, int dimension) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void endSequence(NodeContext context) {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void close() throws IOException {
         // TODO Auto-generated method stub
-        
+
     }
 
     @Override
     public void flush() throws IOException {
         // TODO Auto-generated method stub
-        
+
     }
 }

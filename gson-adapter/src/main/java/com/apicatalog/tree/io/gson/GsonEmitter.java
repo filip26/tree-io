@@ -86,7 +86,7 @@ public final class GsonEmitter implements TreeEmitter, TreeProcessor, Flushable,
      * </p>
      */
     @Override
-    public void beginMap(NodeContext context) {
+    public void beginMap(NodeContext context, int dimension) {
         requireValue(context);
         try {
             writer.beginObject();
@@ -117,7 +117,7 @@ public final class GsonEmitter implements TreeEmitter, TreeProcessor, Flushable,
      * </p>
      */
     @Override
-    public void beginSequence(NodeContext context) {
+    public void beginSequence(NodeContext context, int dimension) {
         requireValue(context);
         try {
             writer.beginArray();

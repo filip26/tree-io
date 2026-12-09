@@ -114,8 +114,11 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginMap(NodeContext context) {
-        stack.push(new LinkedHashMap<>());
+    public void beginMap(NodeContext context, int dimension) {
+        stack.push(
+                dimension != -1
+                        ? LinkedHashMap.<Object, Object>newLinkedHashMap(dimension)
+                        : new LinkedHashMap<>());
     }
 
     @Override
@@ -128,8 +131,8 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginSequence(NodeContext context) {
-        stack.push(new ArrayList<>());
+    public void beginSequence(NodeContext context, int dimension) {
+        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>(dimension));
     }
 
     @Override

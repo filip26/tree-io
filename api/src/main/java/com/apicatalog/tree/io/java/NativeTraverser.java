@@ -334,7 +334,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     @Override
-    public long dimension() {
+    public int dimension() {
         // FIXME it's on stack
         return -1;
     }

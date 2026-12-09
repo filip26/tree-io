@@ -42,7 +42,7 @@ public interface TreeEmitter {
     default boolean accept(Event event, TreeCursor cursor) {
         switch (event) {
         case BEGIN_MAP:
-            beginMap(cursor.context());
+            beginMap(cursor.context(), cursor.dimension());
             return true;
 
         case END_MAP:
@@ -50,7 +50,7 @@ public interface TreeEmitter {
             return true;
 
         case BEGIN_SEQUENCE:
-            beginSequence(cursor.context());
+            beginSequence(cursor.context(), cursor.dimension());
             return true;
 
         case END_SEQUENCE:
@@ -206,11 +206,12 @@ public interface TreeEmitter {
      * to this method must be matched by a corresponding call to
      * {@link #endMap(NodeContext)}.
      *
-     * @param context the structural context originating from the source tree
-     *                traversal.
+     * @param context   the structural context originating from the source tree
+     *                  traversal.
+     * @param dimension an optional dimension, {@code -1} for undefined
      * @throws UncheckedIOException if an I/O error occurs during serialization.
      */
-    void beginMap(NodeContext context);
+    void beginMap(NodeContext context, int dimension);
 
     /**
      * Ends the current map structure. This call must close the scope opened by the
@@ -227,12 +228,13 @@ public interface TreeEmitter {
      * Every call to this method must be matched by a corresponding call to
      * {@link #endSequence(NodeContext)}.
      *
-     * @param context the structural context originating from the source tree
-     *                traversal.
+     * @param context   the structural context originating from the source tree
+     *                  traversal.
+     * @param dimension an optional dimension, {@code -1} for undefined
      * @throws UncheckedIOException  if an I/O error occurs during serialization.
      * @throws IllegalStateException
      */
-    void beginSequence(NodeContext context);
+    void beginSequence(NodeContext context, int dimension);
 
     /**
      * Ends the current sequence structure. This call must close the scope opened by

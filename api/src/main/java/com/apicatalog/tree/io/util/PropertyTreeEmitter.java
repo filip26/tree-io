@@ -19,7 +19,11 @@ public final class PropertyTreeEmitter {
     }
 
     public PropertyTreeEmitter beginMap() {
-        emitter.beginMap(contexts.peek());
+        return beginMap(-1);
+    }
+
+    public PropertyTreeEmitter beginMap(int dimension) {
+        emitter.beginMap(contexts.peek(), dimension);
         contexts.push(NodeContext.FIRST_ENTRY_KEY);
         return this;
     }
@@ -87,7 +91,11 @@ public final class PropertyTreeEmitter {
     }
 
     public PropertyTreeEmitter beginSequence() {
-        emitter.beginSequence(contexts.peek());
+        return beginSequence(-1);
+    }
+
+    public PropertyTreeEmitter beginSequence(int dimension) {
+        emitter.beginSequence(contexts.peek(), dimension);
         contexts.push(NodeContext.FIRST_ELEMENT);
         return this;
     }

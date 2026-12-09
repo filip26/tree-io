@@ -54,7 +54,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         this.tagDecoder = new TagDecoder(null, is);
         ;
 
-        this.structures.push(new Structure(null, -1L));
+        this.structures.push(new Structure(null, -1));
     }
 
     public static CborParser newParser(InputStream is) {
@@ -91,7 +91,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     @Override
-    public long dimension() {
+    public int dimension() {
         return structures.peek().dimension;
     }
 
@@ -317,9 +317,9 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return MINUS_ONE.subtract(getLengthAsBigInteger(initialByte));
         }
 
-        public long dimension(int initial) {
+        public int dimension(int initial) {
             try {
-                return getLength(initial);
+                return (int)getLength(initial); //TODO long, really?
             } catch (CborException e) {
                 throw new IllegalArgumentException(e);
             }
@@ -333,11 +333,11 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     private static class Structure {
         final NodeType type;
-        final long dimension;
+        final int dimension;
 
         long counter;
 
-        Structure(NodeType type, long dimension) {
+        Structure(NodeType type, int dimension) {
             this.type = type;
             this.dimension = dimension;
             this.counter = 0;
