@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -39,17 +40,6 @@ public final class GsonEmitter implements TreeEmitter, TreeProcessor, Flushable,
     }
 
     /**
-     * Creates a new emitter writing compact UTF-8 encoded JSON to the given
-     * stream, keeping {@code null} object members and without HTML escaping.
-     *
-     * @param os the output stream to write to
-     * @return a new emitter instance
-     */
-    public static GsonEmitter newEmitter(OutputStream os) {
-        return new GsonEmitter(new JsonWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8)));
-    }
-
-    /**
      * Creates a new emitter writing UTF-8 encoded JSON to the given stream,
      * configured as the given {@link Gson} instance: formatting, HTML escaping,
      * serialization of {@code null} object members, strictness and the
@@ -67,22 +57,26 @@ public final class GsonEmitter implements TreeEmitter, TreeProcessor, Flushable,
      * @throws IOException if the non-executable prefix cannot be written
      */
     public static GsonEmitter newEmitter(OutputStream os, Gson gson) throws IOException {
-        return new GsonEmitter(gson.newJsonWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8)));
+        return newEmitter(new OutputStreamWriter(os, StandardCharsets.UTF_8), gson);
+    }
+
+    /**
+     * Creates a new emitter writing JSON to the given writer, configured as the
+     * given {@link Gson} instance (see {@link #newEmitter(OutputStream, Gson)}).
+     *
+     * @param writer the writer to write to
+     * @param gson   the Gson instance whose settings are used to write the
+     *               document
+     * @return a new emitter instance
+     * @throws IOException if the non-executable prefix cannot be written
+     */
+    public static GsonEmitter newEmitter(Writer writer, Gson gson) throws IOException {
+        return new GsonEmitter(gson.newJsonWriter(writer));
     }
 
     @Override
     public Features features() {
         return GsonAdapter.FEATURES;
-    }
-
-    private static boolean isKey(NodeContext context) {
-        return context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY;
-    }
-
-    private static void requireValue(NodeContext context) {
-        if (isKey(context)) {
-            throw new IllegalStateException("Only string keys are supported, context=" + context);
-        }
     }
 
     /**
@@ -285,5 +279,15 @@ public final class GsonEmitter implements TreeEmitter, TreeProcessor, Flushable,
     @Override
     public void flush() throws IOException {
         writer.flush();
+    }
+
+    private static boolean isKey(NodeContext context) {
+        return context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY;
+    }
+
+    private static void requireValue(NodeContext context) {
+        if (isKey(context)) {
+            throw new IllegalStateException("Only string keys are supported, context=" + context);
+        }
     }
 }

@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -24,13 +25,12 @@ import com.google.gson.stream.JsonReader;
  * A {@link TreeParser} reading a JSON document using the Gson streaming API
  * ({@link JsonReader}).
  * <p>
- * A {@link Gson} instance can be supplied so that the document is read the
- * same way as by that instance, e.g. {@code gson.fromJson(json, Object.class)}:
- * numbers are typed by its object-to-number strategy (see
- * {@link GsonBuilder#setObjectToNumberStrategy}) and, when the parser creates
- * the {@link JsonReader}, its strictness is applied. Without one, Gson's
- * defaults ({@code new Gson()}) are used, where numbers are read as
- * {@link Double}.
+ * The document is read the same way as by the given {@link Gson} instance,
+ * e.g. {@code gson.fromJson(json, Object.class)}: numbers are typed by its
+ * object-to-number strategy (see {@link GsonBuilder#setObjectToNumberStrategy})
+ * and, when the parser creates the {@link JsonReader}, its strictness is
+ * applied. With Gson's defaults, all numbers are read as {@link Double}; use
+ * {@link ToNumberPolicy#BIG_DECIMAL} to keep them exact.
  * </p>
  * <p>
  * Numbers must be of a type supported by the Tree I/O API:
@@ -48,16 +48,6 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
     private NodeContext context;
 
     private Object scalar;
-
-    /**
-     * Constructs a new parser reading from the given {@link JsonReader} with
-     * Gson's default settings.
-     *
-     * @param reader the Gson JSON reader to read from
-     */
-    public GsonParser(final JsonReader reader) {
-        this(reader, GsonAdapter.DEFAULT_GSON);
-    }
 
     /**
      * Constructs a new parser reading from the given {@link JsonReader}, typing
@@ -83,17 +73,6 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     /**
-     * Creates a new parser reading UTF-8 encoded JSON from the given stream with
-     * Gson's default settings.
-     *
-     * @param is the input stream to read from
-     * @return a new parser instance
-     */
-    public static GsonParser newParser(InputStream is) {
-        return newParser(is, GsonAdapter.DEFAULT_GSON);
-    }
-
-    /**
      * Creates a new parser reading UTF-8 encoded JSON from the given stream,
      * configured as the given {@link Gson} instance.
      *
@@ -102,7 +81,20 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
      * @return a new parser instance
      */
     public static GsonParser newParser(InputStream is, Gson gson) {
-        return new GsonParser(gson.newJsonReader(new InputStreamReader(is, StandardCharsets.UTF_8)), gson);
+        return newParser(new InputStreamReader(is, StandardCharsets.UTF_8), gson);
+    }
+
+    /**
+     * Creates a new parser reading JSON from the given reader, configured as the
+     * given {@link Gson} instance.
+     *
+     * @param reader the reader to read from
+     * @param gson   the Gson instance whose settings are used to read the
+     *               document
+     * @return a new parser instance
+     */
+    public static GsonParser newParser(Reader reader, Gson gson) {
+        return new GsonParser(gson.newJsonReader(reader), gson);
     }
 
     @Override
@@ -167,10 +159,7 @@ public final class GsonParser implements TreeParser, TreeProcessor, Closeable {
         }
         case NUMBER -> {
             nodeType = NodeType.NUMBER;
-            if (!(valueAdapter.read(reader) instanceof Number number)) {
-                throw new IllegalStateException("Gson did not read a number at " + reader.getPreviousPath());
-            }
-            scalar = number;
+            scalar = (Number) valueAdapter.read(reader);
             yield Event.SCALAR;
         }
         case BOOLEAN -> {
