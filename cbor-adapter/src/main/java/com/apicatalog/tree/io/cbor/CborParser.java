@@ -203,6 +203,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     if (structures.peek().dimension == -1) {
                         var struct = structures.pop();
                         nodeType = struct.type;
+                        nodeContext = structures.peek().context();
 
                         structures.peek().plusOne();
 
@@ -216,7 +217,8 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     break;
 
                 case SIMPLE_VALUE:
-                    switch (SimpleValueType.ofByte(symbol)) {
+                    var simpleValueType = SimpleValueType.ofByte(symbol);
+                    switch (simpleValueType) {
                     case FALSE:
                         nodeType = NodeType.FALSE;
                         structures.peek().plusOne();
@@ -233,14 +235,11 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                         return Event.SCALAR;
 
                     case UNDEFINED:
-//                        return SimpleValue.UNDEFINED;
-
                     case UNALLOCATED:
-//                        return new SimpleValue(initialByte & 31);
-
                     case RESERVED:
                     default:
-                        throw new CborException("Not implemented");
+                        throw new IllegalArgumentException(
+                                "Unsupported CBOR simple value type=" + simpleValueType + ", major type=" + majorType);
                     }
 
                 case IEEE_754_HALF_PRECISION_FLOAT:
@@ -276,7 +275,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
             case INVALID:
             default:
-                throw new IllegalArgumentException("Unsupported CBOR major type " + majorType);
+                throw new IllegalArgumentException("Unsupported CBOR major type=" + majorType);
             }
 
         } catch (CborException e) {
@@ -319,7 +318,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
         public int dimension(int initial) {
             try {
-                return (int)getLength(initial); //TODO long, really?
+                return (int) getLength(initial); // TODO long, really?
             } catch (CborException e) {
                 throw new IllegalArgumentException(e);
             }
