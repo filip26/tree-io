@@ -132,7 +132,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
 
     @Override
     public void beginSequence(NodeContext context, int dimension) {
-        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>(dimension));
+        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>());
     }
 
     @Override
