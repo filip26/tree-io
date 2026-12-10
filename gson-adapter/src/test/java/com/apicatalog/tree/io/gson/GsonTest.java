@@ -19,12 +19,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.apicatalog.tree.io.Tree;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.ToNumberPolicy;
 
 class GsonTest {
 
     final static Gson GSON = new GsonBuilder()
-            .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
+            .setObjectToNumberStrategy(LongOrBigNumberStrategy.INSTANCE)
             .serializeNulls()
             .disableHtmlEscaping()
             .create();
