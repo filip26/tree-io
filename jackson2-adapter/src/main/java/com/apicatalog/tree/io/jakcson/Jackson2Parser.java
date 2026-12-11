@@ -14,6 +14,7 @@ import com.apicatalog.tree.io.TreeParser;
 import com.apicatalog.tree.io.TreeProcessor;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonParser.NumberType;
 
 public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeable {
 
@@ -109,7 +110,9 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
             nodeType = NodeType.NUMBER;
             scalar = switch (parser.currentToken()) {
             case VALUE_NUMBER_FLOAT -> parser.getDecimalValue();
-            case VALUE_NUMBER_INT -> parser.getLongValue();
+            case VALUE_NUMBER_INT -> parser.getNumberType() == NumberType.BIG_INTEGER
+                    ? parser.getBigIntegerValue()
+                    : (Number) parser.getLongValue();
             default -> throw new IllegalStateException(
                     """
                     Expected number token, but have=%s
