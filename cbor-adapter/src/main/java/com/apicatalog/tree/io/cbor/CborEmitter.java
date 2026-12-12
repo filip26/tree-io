@@ -3,15 +3,65 @@ package com.apicatalog.tree.io.cbor;
 import java.io.Closeable;
 import java.io.Flushable;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
 
 import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
 import com.apicatalog.tree.io.TreeEmitter;
 import com.apicatalog.tree.io.TreeProcessor;
 
+import co.nstant.in.cbor.model.AdditionalInformation;
+import co.nstant.in.cbor.model.MajorType;
+
 public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
+
+    private enum Structure {
+        FINITE_MAP,
+        FINITE_SEQUENCE,
+        UNBOUNDED_MAP,
+        UNBOUNDED_SEQUENCE
+    };
+
+    private static final byte BREAK = (byte) 0xFF;
+    private static final byte NULL = (byte) 0xF6;
+    private static final byte TRUE = (byte) 0xF5;
+    private static final byte FALSE = (byte) 0xF4;
+
+    private static final byte ONE_BYTE = (byte) AdditionalInformation.ONE_BYTE.getValue();
+    private static final byte TWO_BYTES = (byte) AdditionalInformation.TWO_BYTES.getValue();
+    private static final byte FOUR_BYTES = (byte) AdditionalInformation.FOUR_BYTES.getValue();
+    private static final byte EIGHT_BYTES = (byte) AdditionalInformation.EIGHT_BYTES.getValue();
+
+    private static final byte UNICODE_STRING = (byte)(MajorType.UNICODE_STRING.getValue() << 5);
+    private static final byte BYTE_STRING = (byte)(MajorType.BYTE_STRING.getValue() << 5);
+    private static final byte UNSIGNED_INTEGER = (byte)(MajorType.UNSIGNED_INTEGER.getValue() << 5);
+    private static final byte NEGATIVE_INTEGER = (byte)(MajorType.NEGATIVE_INTEGER.getValue() << 5);
+    private static final byte MAP = (byte)(MajorType.MAP.getValue() << 5);
+    private static final byte ARRAY = (byte)(MajorType.ARRAY.getValue() << 5);
+    
+    private static final BigInteger MINUS_ONE = BigInteger.ONE.negate();
+
+    private static final long MAX_UINT8 = BigInteger.ONE.shiftLeft(8).longValue();
+    private static final long MAX_UINT16 = BigInteger.ONE.shiftLeft(16).longValue();
+    private static final long MAX_UINT32 = BigInteger.ONE.shiftLeft(32).longValue();
+
+    // RFC 8949: tag 2 (unsigned bignum)
+    private static final byte TAG_2 = (byte) 0xC2;
+
+    private final Deque<Structure> stack;
+    private final OutputStream os;
+
+    public CborEmitter(OutputStream os) {
+        this.stack = new ArrayDeque<>();
+        this.os = os;
+    }
 
     @Override
     public Features features() {
@@ -20,26 +70,49 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     @Override
     public void nullValue(NodeContext context) {
-        // TODO Auto-generated method stub
-
+        try {
+            os.write(NULL);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void booleanValue(NodeContext context, boolean value) {
-        // TODO Auto-generated method stub
-
+        try {
+            os.write(value ? TRUE : FALSE);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void stringValue(NodeContext context, String value) {
-        // TODO Auto-generated method stub
-
+        try {
+            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+            writeMajorType(UNICODE_STRING, bytes.length);
+            os.write(bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void numericValue(NodeContext context, BigInteger value) {
-        // TODO Auto-generated method stub
+        if (value.signum() < 0) {
+            negativeInteger(context, value);
+            return;
+        }
+        // unsigned integer
+        unsignedInteger(context, value);
+    }
 
+    public void unsignedInteger(NodeContext context, BigInteger value) {
+        integralValue(context, UNSIGNED_INTEGER, value);
+    }
+
+    public void negativeInteger(NodeContext context, BigInteger value) {
+        integralValue(context, NEGATIVE_INTEGER, MINUS_ONE.subtract(value).abs());
     }
 
     @Override
@@ -49,44 +122,204 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     @Override
-    public void binaryValue(NodeContext context, byte[] value) {
-        // TODO Auto-generated method stub
-
+    public void binaryValue(NodeContext context, byte[] bytes) {
+        try {
+            writeMajorType(BYTE_STRING, bytes.length);
+            os.write(bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void beginMap(NodeContext context, int dimension) {
-        // TODO Auto-generated method stub
+        try {
 
+            if (dimension < 0) {
+                stack.push(Structure.UNBOUNDED_MAP);
+                writeMajorType(MAP, AdditionalInformation.INDEFINITE.getValue());
+                return;
+            }
+
+            stack.push(Structure.FINITE_MAP);
+            writeMajorType(MAP, dimension);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void endMap(NodeContext context) {
-        // TODO Auto-generated method stub
+        if (stack.peek() == Structure.UNBOUNDED_MAP) {
 
+            try {
+                os.write(BREAK);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+
+        } else if (stack.peek() != Structure.FINITE_MAP) {
+            throw new IllegalStateException();
+        }
+        stack.pop();
     }
 
     @Override
     public void beginSequence(NodeContext context, int dimension) {
-        // TODO Auto-generated method stub
+        try {
 
+            if (dimension < 0) {
+                stack.push(Structure.UNBOUNDED_SEQUENCE);
+                writeMajorType(ARRAY, AdditionalInformation.INDEFINITE.getValue());
+                return;
+            }
+
+            stack.push(Structure.FINITE_SEQUENCE);
+            writeMajorType(ARRAY, dimension);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
     public void endSequence(NodeContext context) {
-        // TODO Auto-generated method stub
+        if (stack.peek() == Structure.UNBOUNDED_SEQUENCE) {
 
+            try {
+                os.write(BREAK);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+
+        } else if (stack.peek() != Structure.FINITE_SEQUENCE) {
+            throw new IllegalStateException();
+        }
+        stack.pop();
     }
 
     @Override
     public void close() throws IOException {
-        // TODO Auto-generated method stub
-
+        os.close();
     }
 
     @Override
     public void flush() throws IOException {
-        // TODO Auto-generated method stub
+        os.flush();
+    }
 
+    private void integralValue(NodeContext context, int type, BigInteger value) {
+        try {
+
+            // uint8
+            if (value.bitLength() <= 8) {
+
+                if (value.intValue() < 24) {
+                    os.write(type | value.intValue());
+                    return;
+                }
+
+                os.write(type | ONE_BYTE);
+                os.write(value.intValue());
+                return;
+            }
+
+            // uint16
+            if (value.bitLength() <= 16) {
+                os.write(type | TWO_BYTES);
+                writeUint16(value.intValue());
+                return;
+            }
+
+            // uint32
+            if (value.bitLength() <= 32) {
+                os.write(type | FOUR_BYTES);
+                writeUint32(value.intValue());
+                return;
+            }
+
+            // uint64
+            if (value.bitLength() <= 64) {
+                os.write(type | EIGHT_BYTES);
+                writeUint64(value);
+                return;
+            }
+
+            // unsigned bignum
+            os.write(TAG_2);
+
+            byte[] magnitude = unsignedMagnitude(value);
+
+            writeMajorType(type, magnitude.length);
+
+            os.write(magnitude);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void writeUint16(int uint16) throws IOException {
+        os.write((uint16 >>> 8) & 0xFF);
+        os.write(uint16 & 0xFF);
+    }
+
+    private void writeUint32(long uint32) throws IOException {
+        os.write((int) ((uint32 >>> 24) & 0xFF));
+        os.write((int) ((uint32 >>> 16) & 0xFF));
+        os.write((int) ((uint32 >>> 8) & 0xFF));
+        os.write((int) (uint32 & 0xFF));
+    }
+
+    private void writeUint64(BigInteger value) throws IOException {
+        byte[] bytes = value.toByteArray();
+        // BigInteger.toByteArray() uses big-endian two's complement and may include a
+        // leading 0x00 sign byte
+        // or fewer than 8 bytes for values < 2^56.
+
+        int index = Math.max(0, bytes.length - 8);
+
+        for (int i = bytes.length - index; i < 8; i++) {
+            os.write(0);
+        }
+
+        os.write(bytes, index, bytes.length - index);
+    }
+
+    private static byte[] unsignedMagnitude(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+
+        if (bytes.length > 1 && bytes[0] == 0) {
+            return Arrays.copyOfRange(bytes, 1, bytes.length);
+        }
+
+        return bytes;
+    }
+
+    private void writeMajorType(int type, long length) throws IOException {
+
+        if (length < 24L) {
+            os.write((byte) (type | length));
+            return;
+        }
+        if (length < MAX_UINT8) {
+            os.write(type | ONE_BYTE);
+            os.write((byte) length);
+            return;
+        }
+        if (length < MAX_UINT16) {
+            os.write(type | TWO_BYTES);
+            writeUint16((int) length);
+            return;
+        }
+        if (length < MAX_UINT32) {
+            os.write(type | FOUR_BYTES);
+            writeUint32(length);
+            return;
+        }
+
+        os.write(type | EIGHT_BYTES);
+        writeUint64(BigInteger.valueOf(length));
     }
 }

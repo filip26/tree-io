@@ -111,7 +111,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     public Event next() {
 
         // Fire end events for map and sequence when completed
-        if (structures.peek().isComplete()) {
+        if (structures.peek().isFinite() && structures.peek().isComplete()) {
 
             nodeType = structures.pop().type;
             nodeContext = structures.peek().context();
@@ -193,7 +193,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 switch (special) {
                 case BREAK:
                     // Fire end events for map and sequence when dimension is unknown
-                    if (structures.peek().dimension == -1) {
+                    if (!structures.peek().isFinite()) {
                         nodeType = structures.pop().type;
                         nodeContext = structures.peek().context();
 
@@ -206,7 +206,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                         };
                     }
                     throw new IllegalArgumentException(
-                            "Unsupported CBOR special type=" + special + ", major type=" + majorType);
+                            "Unexpected CBOR special type=" + special + ", major type=" + majorType);
 
                 case SIMPLE_VALUE:
                     var simpleValueType = SimpleValueType.ofByte(symbol);
@@ -248,7 +248,8 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 case UNALLOCATED:
                 default:
-                    throw new CborException("Not implemented");
+                    throw new IllegalArgumentException(
+                            "Unsupported CBOR special type=" + special + ", major type=" + majorType);
                 }
 //                break;
 //                return specialDecoder.decode(symbol);

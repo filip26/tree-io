@@ -55,6 +55,10 @@ public final class Tree {
      * @throws UncheckedIOException if an I/O error occurs during emission
      */
     public static <T> void write(T node, TreeEmitter emitter) throws UncheckedIOException {
+        if (node == null) {
+            emitter.nullValue(NodeContext.ROOT);
+            return;
+        }
         write(new NativeTraverser(node), emitter);
     }
 
@@ -66,7 +70,7 @@ public final class Tree {
      * @throws UncheckedIOException if an I/O error occurs during the process
      */
     public static void write(TreeTraverser<?> traverser, TreeEmitter emitter) throws UncheckedIOException {
-            traverser.traverse(emitter::accept);
+        traverser.traverse(emitter::accept);
     }
 
     /**
@@ -77,7 +81,7 @@ public final class Tree {
      * @throws UncheckedIOException if an I/O error occurs during the copy
      */
     public static void copy(TreeParser parser, TreeEmitter emitter) throws UncheckedIOException {
-            parser.parse(emitter::accept);
+        parser.parse(emitter::accept);
     }
 
     /**
@@ -236,6 +240,13 @@ public final class Tree {
     }
 
     public static boolean isNode(Object node) {
+        return isScalar(node)
+                || node instanceof Map
+                || node instanceof Collection
+                || node instanceof Object[];
+    }
+
+    public static boolean isScalar(Object node) {
         return node == null
                 || node instanceof String
                 || node instanceof Boolean
@@ -244,10 +255,7 @@ public final class Tree {
                 || node instanceof BigInteger
                 || node instanceof Double
                 || node instanceof BigDecimal
-                || node instanceof Float
-                || node instanceof Map
-                || node instanceof Collection
-                || node instanceof byte[];
+                || node instanceof Float;
     }
 
     public static NodeType type(Object node) {
@@ -271,6 +279,9 @@ public final class Tree {
         }
         if (node instanceof byte[]) {
             return NodeType.BINARY;
+        }
+        if (node instanceof Object[]) {
+            return NodeType.SEQUENCE;
         }
 
         throw new IllegalArgumentException("Unrecognized node type='" + node.getClass() + ", value=" + node + "'.");
