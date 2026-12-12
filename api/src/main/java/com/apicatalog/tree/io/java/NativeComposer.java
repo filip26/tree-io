@@ -96,6 +96,12 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
+    public void numberValue(NodeContext context, Number value) {
+        stack.push(value);
+        next(context);
+    }
+    
+    @Override
     public void numericValue(NodeContext context, BigInteger value) {
         stack.push(value);
         next(context);

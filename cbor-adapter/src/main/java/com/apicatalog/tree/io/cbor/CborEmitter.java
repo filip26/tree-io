@@ -39,13 +39,13 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte FOUR_BYTES = (byte) AdditionalInformation.FOUR_BYTES.getValue();
     private static final byte EIGHT_BYTES = (byte) AdditionalInformation.EIGHT_BYTES.getValue();
 
-    private static final byte UNICODE_STRING = (byte)(MajorType.UNICODE_STRING.getValue() << 5);
-    private static final byte BYTE_STRING = (byte)(MajorType.BYTE_STRING.getValue() << 5);
-    private static final byte UNSIGNED_INTEGER = (byte)(MajorType.UNSIGNED_INTEGER.getValue() << 5);
-    private static final byte NEGATIVE_INTEGER = (byte)(MajorType.NEGATIVE_INTEGER.getValue() << 5);
-    private static final byte MAP = (byte)(MajorType.MAP.getValue() << 5);
-    private static final byte ARRAY = (byte)(MajorType.ARRAY.getValue() << 5);
-    
+    private static final byte UNICODE_STRING = (byte) (MajorType.UNICODE_STRING.getValue() << 5);
+    private static final byte BYTE_STRING = (byte) (MajorType.BYTE_STRING.getValue() << 5);
+    private static final byte UNSIGNED_INTEGER = (byte) (MajorType.UNSIGNED_INTEGER.getValue() << 5);
+    private static final byte NEGATIVE_INTEGER = (byte) (MajorType.NEGATIVE_INTEGER.getValue() << 5);
+    private static final byte MAP = (byte) (MajorType.MAP.getValue() << 5);
+    private static final byte ARRAY = (byte) (MajorType.ARRAY.getValue() << 5);
+
     private static final BigInteger MINUS_ONE = BigInteger.ONE.negate();
 
     private static final long MAX_UINT8 = BigInteger.ONE.shiftLeft(8).longValue();
@@ -53,7 +53,9 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final long MAX_UINT32 = BigInteger.ONE.shiftLeft(32).longValue();
 
     // RFC 8949: tag 2 (unsigned bignum)
-    private static final byte TAG_2 = (byte) 0xC2;
+    static final byte TAG_2 = (byte) 0xC2;
+    // RFC 8949: tag 3 (negative bignum)
+    static final byte TAG_3 = (byte) 0xC3;
 
     private final Deque<Structure> stack;
     private final OutputStream os;
@@ -98,6 +100,25 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     @Override
+    public void numberValue(NodeContext context, Number value) {
+        switch (value) {
+        case Short s -> numericValue(context, (long) s);
+        case Integer i -> numericValue(context, (long) i);
+        case Long l -> numericValue(context, l);
+        case BigInteger bi -> numericValue(context, bi);
+
+        case Float f -> numericValue(context, (double) f);
+        case Double d -> numericValue(context, d);
+        case BigDecimal bd -> numericValue(context, bd);
+
+        default -> throw new IllegalArgumentException(
+                """
+                Unsupported numeric type=%s, value=%s"
+                """.formatted(value.getClass(), value));
+        }
+    }
+
+    @Override
     public void numericValue(NodeContext context, BigInteger value) {
         if (value.signum() < 0) {
             negativeInteger(context, value);
@@ -107,12 +128,26 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         unsignedInteger(context, value);
     }
 
+    @Override
+    public void numericValue(NodeContext context, long value) {
+        try {
+            if (value < 0) {
+                writeMajorType(NEGATIVE_INTEGER, Math.abs(-1L - value));
+                return;
+            }
+            writeMajorType(UNSIGNED_INTEGER, value);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     public void unsignedInteger(NodeContext context, BigInteger value) {
-        integralValue(context, UNSIGNED_INTEGER, value);
+        integralValue(context, false, value);
     }
 
     public void negativeInteger(NodeContext context, BigInteger value) {
-        integralValue(context, NEGATIVE_INTEGER, MINUS_ONE.subtract(value).abs());
+        integralValue(context, true, MINUS_ONE.subtract(value).abs());
     }
 
     @Override
@@ -209,9 +244,11 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.flush();
     }
 
-    private void integralValue(NodeContext context, int type, BigInteger value) {
+    private void integralValue(NodeContext context, boolean isNegative, BigInteger value) {
         try {
 
+            var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
+            
             // uint8
             if (value.bitLength() <= 8) {
 
@@ -246,12 +283,12 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
                 return;
             }
 
-            // unsigned bignum
-            os.write(TAG_2);
+            // big number tag
+            os.write(isNegative ? TAG_3 : TAG_2);
 
             byte[] magnitude = unsignedMagnitude(value);
 
-            writeMajorType(type, magnitude.length);
+            writeMajorType(BYTE_STRING, magnitude.length);
 
             os.write(magnitude);
 

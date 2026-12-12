@@ -3,6 +3,7 @@ package com.apicatalog.tree.io;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +127,80 @@ public final class Tree {
         return !tree1.hasNext() && !tree2.hasNext();
     }
 
+    public static boolean deepEquals(Object a, Object b) {
+
+        if (a == b) {
+            return true;
+        }
+
+        if (a == null || b == null) {
+            return false;
+        }
+
+        if (a instanceof Map<?, ?> mapA && b instanceof Map<?, ?> mapB) {
+            if (mapA.size() != mapB.size()) {
+                return false;
+            }
+            if (mapA.isEmpty()) {
+                return true;
+            }
+            for (var entry : mapA.entrySet()) {
+                if (!mapB.containsKey(entry.getKey())
+                        || !deepEquals(entry.getValue(), mapB.get(entry.getKey()))) {
+                    return false;
+                }
+            }
+            return true;
+
+        } else if (a instanceof Collection<?> colA && b instanceof Collection<?> colB) {
+            if (colA.size() != colB.size()) {
+                return false;
+            }
+            if (colA.isEmpty()) {
+                return true;
+            }
+
+            var it1 = colA.iterator();
+            var it2 = colB.iterator();
+
+            while (it1.hasNext() && it2.hasNext()) {
+                if (!deepEquals(it1.next(), it2.next())) {
+                    return false;
+                }
+            }
+            return !it1.hasNext() && !it2.hasNext();
+
+        } else if (a instanceof String sa && b instanceof String sb) {
+            return sa.equals(sb);
+
+        } else if (a instanceof Number na && b instanceof Number nb) {
+            return asDecimal(na).equals(asDecimal(nb));
+
+        } else if (a instanceof Boolean ba && b instanceof Boolean bb) {
+            return Objects.equals(ba, bb);
+
+        } else if (a instanceof byte[] aa && b instanceof byte[] ab) {
+            return Arrays.equals(aa, ab);
+
+        } else if (a instanceof Object[] aa && b instanceof Object[] ab) {
+
+            if (aa.length != ab.length) {
+                return false;
+            }
+            if (aa.length == 0) {
+                return true;
+            }
+            for (int i = 0; i < aa.length; i++) {
+                if (!deepEquals(aa[i], ab[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        return false;
+    }
+
     public static PropertyTreeEmitter newPropertyTree(TreeEmitter emitter) {
         return new PropertyTreeEmitter(emitter);
     }
@@ -203,25 +278,18 @@ public final class Tree {
      * @throws ClassCastException    if the node is neither a number nor a string.
      */
     public static BigDecimal asDecimal(Object node) {
-        if (node instanceof BigDecimal number) {
-            return number;
-        }
-        if (node instanceof Double number) {
-            return BigDecimal.valueOf(number);
-        }
-        if (node instanceof Float number) {
-            return BigDecimal.valueOf(number);
-        }
-        if (node instanceof Integer number) {
-            return BigDecimal.valueOf(number);
-        }
-        if (node instanceof Long number) {
-            return BigDecimal.valueOf(number);
-        }
-        if (node instanceof BigInteger number) {
-            return BigDecimal.valueOf(number.longValueExact());
-        }
-        throw new IllegalArgumentException();
+        return switch (node) {
+        case BigDecimal bd -> bd;
+        case BigInteger bi -> new BigDecimal(bi);
+        case Float f -> BigDecimal.valueOf(f.doubleValue());
+        case Double d -> BigDecimal.valueOf(d);
+        case Long l -> BigDecimal.valueOf(l);
+        case Integer i -> BigDecimal.valueOf(i);
+        case Short s -> BigDecimal.valueOf(s);
+        case Byte b -> BigDecimal.valueOf(b);
+        case Number n -> new BigDecimal(n.toString());
+        default -> throw new IllegalArgumentException();
+        };
     }
 
     public static Collection<?> asCollection(Object node) {
@@ -243,7 +311,7 @@ public final class Tree {
         return isScalar(node)
                 || node instanceof Map
                 || node instanceof Collection
-                || node instanceof Object[];
+                || node.getClass().isArray();
     }
 
     public static boolean isScalar(Object node) {
@@ -255,7 +323,8 @@ public final class Tree {
                 || node instanceof BigInteger
                 || node instanceof Double
                 || node instanceof BigDecimal
-                || node instanceof Float;
+                || node instanceof Float
+                || node instanceof byte[];
     }
 
     public static NodeType type(Object node) {
@@ -280,7 +349,7 @@ public final class Tree {
         if (node instanceof byte[]) {
             return NodeType.BINARY;
         }
-        if (node instanceof Object[]) {
+        if (node.getClass().isArray()) {
             return NodeType.SEQUENCE;
         }
 

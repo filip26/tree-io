@@ -21,6 +21,7 @@ import co.nstant.in.cbor.decoder.ByteStringDecoder;
 import co.nstant.in.cbor.decoder.SpecialDecoder;
 import co.nstant.in.cbor.decoder.TagDecoder;
 import co.nstant.in.cbor.decoder.UnicodeStringDecoder;
+import co.nstant.in.cbor.model.AdditionalInformation;
 import co.nstant.in.cbor.model.MajorType;
 import co.nstant.in.cbor.model.SimpleValueType;
 import co.nstant.in.cbor.model.SpecialType;
@@ -255,10 +256,24 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 //                return specialDecoder.decode(symbol);
 
             case TAG:
+                
                 var tag = tagDecoder.decode(symbol);
 
+                System.out.println(tag + ", " + tag.getValue());
+                if (tag.getValue() == 2) {
+                    scalar = decoder.unsignedIntegerValue(symbol);
+                    nodeType = NodeType.NUMBER;
+                    structures.peek().plusOne();
+                    return Event.SCALAR;
+
+                }
+                
                 if (autoDecodeRationalNumbers && tag.getValue() == 30) {
-                    // TODO return decodeRationalNumber(next);
+//                    // TODO return decodeRationalNumber(next);
+//                    nodeType = NodeType.FALSE;
+//                    structures.peek().plusOne();
+//                    return Event.SCALAR;
+
                 } else if (autoDecodeLanguageTaggedStrings && tag.getValue() == 38) {
                     // TODO return decodeLanguageTaggedString(next);
                 } else {
@@ -275,7 +290,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             throw new IllegalArgumentException(e);
         }
 
-        return null;
+        return null; // FIXME remove
     }
 
     private static class ScalarDecoder extends AbstractDecoder<Object> {
@@ -301,17 +316,17 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return byteStringDecoder.decode(symbol).getBytes();
         }
 
-        public BigInteger unsignedIntegerValue(int initialByte) throws CborException {
-            return getLengthAsBigInteger(initialByte);
+        public Number unsignedIntegerValue(int initialByte) throws CborException {
+            return getNumber(initialByte);
         }
 
-        public BigInteger negativeIntegerValue(int initialByte) throws CborException {
-            return MINUS_ONE.subtract(getLengthAsBigInteger(initialByte));
+        public Number negativeIntegerValue(int initialByte) throws CborException {
+            return MINUS_ONE.subtract(getLengthAsBigInteger(initialByte)); // FIXME
         }
 
         public int dimension(int initial) {
             try {
-                return (int) getLength(initial); // TODO long, really?
+                return (int) getLength(initial); // TODO limit to int
             } catch (CborException e) {
                 throw new IllegalArgumentException(e);
             }
@@ -321,6 +336,46 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         public Object decode(int initialByte) throws CborException {
             throw new UnsupportedOperationException();
         }
+
+        protected Number getNumber(int initialByte) throws CborException {
+            switch (AdditionalInformation.ofByte(initialByte)) {
+            case DIRECT:
+                return initialByte & 31;
+            case ONE_BYTE:
+                return nextSymbol();
+            case TWO_BYTES:
+                int twoByteValue = 0;
+                byte[] symbols = nextSymbols(2);
+                twoByteValue |= (symbols[0] & 0xFF) << 8;
+                twoByteValue |= (symbols[1] & 0xFF) << 0;
+                return twoByteValue;
+            case FOUR_BYTES:
+                int fourByteValue = 0;
+                symbols = nextSymbols(4);
+                fourByteValue |= (symbols[0] & 0xFF) << 24;
+                fourByteValue |= (symbols[1] & 0xFF) << 16;
+                fourByteValue |= (symbols[2] & 0xFF) << 8;
+                fourByteValue |= (symbols[3] & 0xFF) << 0;
+                return fourByteValue;
+            case EIGHT_BYTES:
+                long eightByteValue = 0;
+                symbols = nextSymbols(8);
+                eightByteValue |= (long) (symbols[0] & 0xFF) << 56;
+                eightByteValue |= (long) (symbols[1] & 0xFF) << 48;
+                eightByteValue |= (long) (symbols[2] & 0xFF) << 40;
+                eightByteValue |= (long) (symbols[3] & 0xFF) << 32;
+                eightByteValue |= (long) (symbols[4] & 0xFF) << 24;
+                eightByteValue |= (long) (symbols[5] & 0xFF) << 16;
+                eightByteValue |= (long) (symbols[6] & 0xFF) << 8;
+                eightByteValue |= (long) (symbols[7] & 0xFF) << 0;
+                return eightByteValue;
+            case INDEFINITE:
+            case RESERVED:
+            default:
+                throw new CborException("Reserved additional information");
+            }
+        }
+
     }
 
     private static class Structure {
