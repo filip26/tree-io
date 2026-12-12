@@ -16,6 +16,7 @@ import java.math.BigInteger;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -63,7 +64,12 @@ class CborTest {
             var tree = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
             System.out.println(tree);
             Tree.write(tree, emiter);
-            assertArrayEquals(expected.readAllBytes(), bos.toByteArray());
+            
+            var e = expected.readAllBytes();
+            var r = bos.toByteArray();
+            System.out.println(HexFormat.of().formatHex(r));
+            System.out.println(HexFormat.of().formatHex(e));
+            assertArrayEquals(e, r);
         }
     }
 
@@ -93,7 +99,7 @@ class CborTest {
                 new BigInteger("1234567890123456789012345678901234567890"),
                 // a fraction: BigDecimal, keeping the scale
                 new BigDecimal("-1.5"),
-                new BigDecimal("-0.0"),
+                -0.0,
                 new BigDecimal("0.0"),
                 new BigDecimal("1.0"),
                 new BigDecimal("1.10"),
@@ -112,7 +118,7 @@ class CborTest {
                 new BigDecimal("0.1000000000000000055511151231257827"),
                 new BigDecimal("12345678901234567890.5"));
 
-//        write("unicode-1", "hello");
+        write("numeric-values", list);
 //        write("unicode-2", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 //        
 //        write("uint64-5b", 4294967296L);

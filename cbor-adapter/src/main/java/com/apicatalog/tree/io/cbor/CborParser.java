@@ -19,14 +19,12 @@ import com.apicatalog.tree.io.TreeProcessor;
 import co.nstant.in.cbor.CborException;
 import co.nstant.in.cbor.decoder.AbstractDecoder;
 import co.nstant.in.cbor.decoder.ByteStringDecoder;
-import co.nstant.in.cbor.decoder.SinglePrecisionFloatDecoder;
 import co.nstant.in.cbor.decoder.SpecialDecoder;
 import co.nstant.in.cbor.decoder.TagDecoder;
 import co.nstant.in.cbor.decoder.UnicodeStringDecoder;
 import co.nstant.in.cbor.model.AdditionalInformation;
 import co.nstant.in.cbor.model.MajorType;
 import co.nstant.in.cbor.model.SimpleValueType;
-import co.nstant.in.cbor.model.SinglePrecisionFloat;
 import co.nstant.in.cbor.model.SpecialType;
 
 public final class CborParser implements TreeParser, TreeProcessor, Closeable {
@@ -240,13 +238,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 case IEEE_754_HALF_PRECISION_FLOAT:
                     nodeType = NodeType.NUMBER;
-                    scalar = decoder.halfPrecisionValue(symbol);
+                    scalar = decoder.float16Value(symbol);
                     structures.peek().plusOne();
                     return Event.SCALAR;
 
                 case IEEE_754_SINGLE_PRECISION_FLOAT:
                     nodeType = NodeType.NUMBER;
-                    scalar = decoder.floatValue(symbol);
+                    scalar = decoder.float32Value(symbol);
                     structures.peek().plusOne();
                     return Event.SCALAR;
 
@@ -281,7 +279,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                     nodeType = NodeType.NUMBER;
                     scalar = new BigInteger((byte[]) scalar);
-                    System.out.println("< " + scalar);
+
 //                    structures.peek().plusOne();
                     return Event.SCALAR;
                 }
@@ -330,15 +328,14 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     // a decimal fraction (RFC 8949, Section 3.4.4).
     Event parseBigDecimal() {
-        var e = next();
-        if (e != Event.BEGIN_SEQUENCE && dimension() != 2) {
-            throw new IllegalArgumentException("> " + e + ", " + nodeType + ", " + scalar);
+
+        if (next() != Event.BEGIN_SEQUENCE && dimension() != 2) {
+            throw new IllegalArgumentException(">  " + nodeType + ", " + scalar);
         }
 
         next();
         var exponent = scalar;
         next();
-
         var mantisa = scalar;
 
         scalar = toBigDecimal(exponent, mantisa);
@@ -352,7 +349,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return Event.SCALAR;
     }
 
-    public static BigDecimal toBigDecimal(Object exponent, Object mantisa) {
+    private static BigDecimal toBigDecimal(Object exponent, Object mantisa) {
         int scale = toScale(exponent);
         BigInteger unscaled = toBigInteger(mantisa);
         return new BigDecimal(unscaled, scale);
@@ -417,7 +414,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             }
         }
 
-        public float floatValue(int initialByte) throws CborException {
+        public float float32Value(int initialByte) throws CborException {
             int bits = 0;
             byte[] symbols = nextSymbols(4);
             bits |= symbols[0] & 0xFF;
@@ -430,7 +427,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return Float.intBitsToFloat(bits);
         }
 
-        public float halfPrecisionValue(int initialByte) throws CborException {
+        public float float16Value(int initialByte) throws CborException {
             byte[] symbols = nextSymbols(2);
             int bits = (symbols[0] & 0xFF) << 8 | (symbols[1] & 0xFF);
 

@@ -107,7 +107,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         case Long l -> numericValue(context, l);
         case BigInteger bi -> numericValue(context, bi);
 
-        case Float f -> numericValue(context, (double) f);
+        case Float f -> numericValue(context, f);
         case Double d -> numericValue(context, d);
         case BigDecimal bd -> numericValue(context, bd);
 
@@ -152,8 +152,65 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     @Override
     public void numericValue(NodeContext context, BigDecimal value) {
-        // TODO Auto-generated method stub
 
+        try {
+            if (value.compareTo(BigDecimal.ZERO) == 0) {
+                writeFloat16(value.floatValue());
+                return;
+            }
+
+            os.write(0xC4);
+            beginSequence(context, 2);
+            numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
+            numericValue(NodeContext.ELEMENT, value.unscaledValue());
+            endSequence(context);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public void numericValue(NodeContext context, float value) {
+
+        try {
+            if (value == 0.0) {
+                writeFloat16(value);
+                return;
+            }
+
+            int bits = Float.floatToRawIntBits(value);
+            os.write((byte) ((7 << 5) | 26));
+            os.write((byte) ((bits >> 24) & 0xFF));
+            os.write((byte) ((bits >> 16) & 0xFF));
+            os.write((byte) ((bits >> 8) & 0xFF));
+            os.write((byte) ((bits >> 0) & 0xFF));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void numericValue(NodeContext context, double value) {
+
+        try {
+            if (value == 0.0) {
+                writeFloat16((float) value);
+                return;
+            }
+
+            long bits = Double.doubleToRawLongBits(value);
+            os.write((byte) ((7 << 5) | 27));
+            os.write((byte) ((bits >> 56) & 0xFF));
+            os.write((byte) ((bits >> 48) & 0xFF));
+            os.write((byte) ((bits >> 40) & 0xFF));
+            os.write((byte) ((bits >> 32) & 0xFF));
+            os.write((byte) ((bits >> 24) & 0xFF));
+            os.write((byte) ((bits >> 16) & 0xFF));
+            os.write((byte) ((bits >> 8) & 0xFF));
+            os.write((byte) ((bits >> 0) & 0xFF));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
@@ -248,7 +305,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         try {
 
             var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
-            
+
             // uint8
             if (value.bitLength() <= 8) {
 
@@ -322,6 +379,48 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
 
         os.write(bytes, index, bytes.length - index);
+    }
+
+    private void writeFloat16(float value) throws IOException {
+        int bits = fromFloat(value);
+        os.write((byte) ((7 << 5) | 25));
+        os.write((byte) ((bits >> 8) & 0xFF));
+        os.write((byte) ((bits >> 0) & 0xFF));
+    }
+
+    /**
+     * @param fval the float value
+     * @return all higher 16 bits as 0 for all results
+     * @see <a href="http://stackoverflow.com/a/6162687">Stack Overflow</a>
+     */
+    private static int fromFloat(float fval) {
+        int fbits = Float.floatToIntBits(fval);
+        int sign = fbits >>> 16 & 0x8000; // sign only
+        int val = 0x1000 + fbits & 0x7fffffff; // rounded value
+
+        if (val >= 0x47800000) // might be or become NaN/Inf
+        { // avoid Inf due to rounding
+            if ((fbits & 0x7fffffff) >= 0x47800000) { // is or must become
+                                                      // NaN/Inf
+                if (val < 0x7f800000) {// was value but too large
+                    return sign | 0x7c00; // make it +/-Inf
+                }
+                return sign | 0x7c00 | // remains +/-Inf or NaN
+                        (fbits & 0x007fffff) >>> 13; // keep NaN (and
+                                                     // Inf) bits
+            }
+            return sign | 0x7bff; // unrounded not quite Inf
+        }
+        if (val >= 0x38800000) { // remains normalized value
+            return sign | val - 0x38000000 >>> 13; // exp - 127 + 15
+        }
+        if (val < 0x33000000) { // too small for subnormal
+            return sign; // becomes +/-0
+        }
+        val = (fbits & 0x7fffffff) >>> 23; // tmp exp for subnormal calc
+        return sign | ((fbits & 0x7fffff | 0x800000) // add subnormal bit
+                + (0x800000 >>> val - 102) // round depending on cut off
+                >>> 126 - val); // div by 2^(1-(exp-127+15)) and >> 13 | exp=0
     }
 
     private static byte[] unsignedMagnitude(BigInteger value) {
