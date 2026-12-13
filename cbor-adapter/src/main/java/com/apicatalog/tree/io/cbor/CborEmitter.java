@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HexFormat;
 
 import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
@@ -51,11 +52,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final long MAX_UINT8 = BigInteger.ONE.shiftLeft(8).longValue();
     private static final long MAX_UINT16 = BigInteger.ONE.shiftLeft(16).longValue();
     private static final long MAX_UINT32 = BigInteger.ONE.shiftLeft(32).longValue();
-
-    // RFC 8949: tag 2 (unsigned bignum)
-    static final byte TAG_2 = (byte) 0xC2;
-    // RFC 8949: tag 3 (negative bignum)
-    static final byte TAG_3 = (byte) 0xC3;
 
     private final Deque<Structure> stack;
     private final OutputStream os;
@@ -159,7 +155,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
                 return;
             }
 
-            os.write(0xC4);
+            os.write(CborAdapter.TAG_4);
             beginSequence(context, 2);
             numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
             numericValue(NodeContext.ELEMENT, value.unscaledValue());
@@ -179,7 +175,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
             }
 
             int bits = Float.floatToRawIntBits(value);
-            os.write((byte) ((7 << 5) | 26));
+            os.write(CborAdapter.IEEE_754_SINGLE_PRECISION_FLOAT);
             os.write((byte) ((bits >> 24) & 0xFF));
             os.write((byte) ((bits >> 16) & 0xFF));
             os.write((byte) ((bits >> 8) & 0xFF));
@@ -191,7 +187,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     @Override
     public void numericValue(NodeContext context, double value) {
-
         try {
             if (value == 0.0) {
                 writeFloat16((float) value);
@@ -199,7 +194,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
             }
 
             long bits = Double.doubleToRawLongBits(value);
-            os.write((byte) ((7 << 5) | 27));
+            os.write(CborAdapter.IEEE_754_DOUBLE_PRECISION_FLOAT);
             os.write((byte) ((bits >> 56) & 0xFF));
             os.write((byte) ((bits >> 48) & 0xFF));
             os.write((byte) ((bits >> 40) & 0xFF));
@@ -341,7 +336,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
             }
 
             // big number tag
-            os.write(isNegative ? TAG_3 : TAG_2);
+            os.write(isNegative ? CborAdapter.TAG_3 : CborAdapter.TAG_2);
 
             byte[] magnitude = unsignedMagnitude(value);
 

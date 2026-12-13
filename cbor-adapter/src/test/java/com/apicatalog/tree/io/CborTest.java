@@ -39,13 +39,13 @@ class CborTest {
         try (var parser = CborParser.newParser(CborTest.class.getResourceAsStream(name + ".cbor"))) {
             var tree = Tree.read(parser);
 
-            System.out.println("< " + tree);
+//            System.out.println("< " + tree);
 
             assertEquals(NodeContext.ROOT, parser.context());
             assertNull(parser.nodeType());
 
             var expected = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
-            System.out.println(": " + expected);
+//            System.out.println(": " + expected);
 
             var match = Tree.deepEquals(expected, tree);
             assertTrue(match);
@@ -62,13 +62,13 @@ class CborTest {
                 var expected = CborTest.class.getResourceAsStream(name + ".cbor")) {
 
             var tree = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
-            System.out.println(tree);
+//            System.out.println(tree);
             Tree.write(tree, emiter);
             
             var e = expected.readAllBytes();
             var r = bos.toByteArray();
-            System.out.println(HexFormat.of().formatHex(r));
-            System.out.println(HexFormat.of().formatHex(e));
+//            System.out.println(HexFormat.of().formatHex(r));
+//            System.out.println(HexFormat.of().formatHex(e));
             assertArrayEquals(e, r);
         }
     }
