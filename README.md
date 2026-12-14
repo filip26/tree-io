@@ -9,7 +9,7 @@
 - 🌳 Uniform Tree Processing - handle any hierarchical and heterogeneous data structure consistently across formats and libraries  
 - 🌐 Library-agnostic API for tree data processing
   - TreeParser - Data ingestion from heterogeneous formats into structural event streams
-  - TreeEmitter - Stateless, context-aware generation of tree structures into heterogeneous formats or materialized in-memory instances
+  - TreeEmitter - Stateless, context-aware generation of tree structures into heterogeneous formats
   - TreeTraverser - Extraction of structural event streams from heterogeneous in-memory instances
   - TreeComposer - Materialization of structural event streams into in-memory instances
 - 🗂️ Multi-format support
