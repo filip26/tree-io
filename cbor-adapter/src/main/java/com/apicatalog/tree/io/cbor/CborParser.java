@@ -42,8 +42,6 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     // limits
     private int maxMapSize;
     private int maxArrayLength;
-    private int maxByteArrayLength;
-    private int maxStringLength;
     private int maxNestedTags;
 
     public CborParser(InputStream stream) {
@@ -61,8 +59,6 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
         this.maxMapSize = -1;
         this.maxArrayLength = -1;
-        this.maxByteArrayLength = -1;
-        this.maxStringLength = -1;
         this.maxNestedTags = -1;
     }
 
@@ -119,37 +115,27 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     public CborParser enableInfiniteMaps(boolean enable) {
-        // TODO
+        this.maxMapSize = -1;
         return this;
     }
 
     public CborParser enableInfiniteArrays(boolean enable) {
-        // TODO
+        this.maxArrayLength = -1;
         return this;
     }
 
     public CborParser maxMapSize(int limit) {
-        // TODO
+        this.maxMapSize = limit;
         return this;
     }
 
     public CborParser maxArrayLength(int limit) {
-        // TODO
-        return this;
-    }
-
-    public CborParser maxByteArrayLength(int limit) {
-        // TODO
-        return this;
-    }
-
-    public CborParser maxStringLength(int limit) {
-        // TODO
+        this.maxArrayLength = limit;
         return this;
     }
 
     public CborParser maxNestedTags(int limit) {
-        // TODO
+        this.maxNestedTags = limit;
         return this;
     }
 
@@ -211,7 +197,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 var mapSize = decoder.dimension(symbol);
 
-                if (mapSize > maxMapSize) {
+                if (maxArrayLength != -1 && (mapSize == -1 || mapSize > maxMapSize)) {
                     throw new IllegalStateException();
                 }
 
@@ -223,7 +209,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 var arrayLength = decoder.dimension(symbol);
 
-                if (arrayLength > maxArrayLength) {
+                if (maxArrayLength != -1 && (arrayLength == -1 || arrayLength > maxArrayLength)) {
                     throw new IllegalStateException();
                 }
 
@@ -352,7 +338,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     return parseBigDecimal();
                 }
 
-                if (tags.size() == maxNestedTags) {
+                if (maxNestedTags != -1 && tags.size() == maxNestedTags) {
                     throw new IllegalStateException();
                 }
 
