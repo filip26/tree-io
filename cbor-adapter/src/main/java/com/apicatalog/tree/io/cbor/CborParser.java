@@ -328,7 +328,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     }
 
                     if (nodeType != NodeType.BINARY) {
-                        throw new IllegalArgumentException();
+                        throw new IllegalArgumentException("Expected byte string but got " + nodeType);
                     }
 
                     nodeType = NodeType.NUMBER;
@@ -336,12 +336,10 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                             ? new BigInteger((byte[]) scalar)
                             : new BigInteger((byte[]) scalar).add(BigInteger.ONE).negate();
 
-                    tags.add(symbol == CborAdapter.TAG_2 ? 2L : 3L);
                     return Event.SCALAR;
                 }
 
                 if (symbol == CborAdapter.TAG_4) {
-                    tags.add(4L);
                     return parseBigDecimal();
                 }
 

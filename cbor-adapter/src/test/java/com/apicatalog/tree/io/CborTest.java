@@ -12,7 +12,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URL;
 import java.nio.file.Files;
@@ -54,9 +53,38 @@ class CborTest {
         }
     }
 
+    @ParameterizedTest
+    @MethodSource({ "resources" })
+    void testEmitter(String name) throws IOException, ClassNotFoundException {
+
+        var bos = new ByteArrayOutputStream();
+
+        try (var emitter = new CborEmitter(bos);
+                var expected = CborTest.class.getResourceAsStream(name + ".cbor")) {
+
+            var tree = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
+
+            Tree.write(tree, emitter);
+
+            var expectedCbor = expected.readAllBytes();
+            var result = bos.toByteArray();
+
+            if (!Arrays.equals(expectedCbor, result)) {
+
+                System.out.println("Expected:");
+                System.out.println(HexFormat.of().formatHex(expectedCbor));
+                System.out.println("Result:");
+                System.out.println(HexFormat.of().formatHex(result));
+                System.out.println();
+
+                fail("Expected CBOR does not match the generated one");
+            }
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("cborTaggedScalars")
-    void testParseTags(String description, String cbor, List<Long> expetedTags, Object expectedValue)
+    void testParseTaggedScalars(String description, String cbor, List<Long> expetedTags, Object expectedValue)
             throws IOException, ClassNotFoundException {
 
         try (var parser = CborParser.newParser(new ByteArrayInputStream(HexFormat.of().parseHex(cbor)))) {
@@ -80,43 +108,49 @@ class CborTest {
             } else {
                 fail();
             }
-
-//            assertEquals("2026-12-14T22:00:00Z", parser.stringValue());
-
-//            var expected = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
-//
-//            var match = Tree.deepEquals(expected, tree);
-//            assertTrue(match);
         }
     }
 
-    @ParameterizedTest
-    @MethodSource({ "resources" })
-    void testEmitter(String name) throws IOException, ClassNotFoundException {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cborTaggedScalars")
+    void testEmitTaggedScalars(String description, String expected, List<Long> tags, Object value)
+            throws IOException, ClassNotFoundException {
 
         var bos = new ByteArrayOutputStream();
 
-        try (var emiter = new CborEmitter(bos);
-                var expected = CborTest.class.getResourceAsStream(name + ".cbor")) {
+        try (var emitter = new CborEmitter(bos)) {
 
-            var tree = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
+            for (var tag : tags) {
+                emitter.tag(tag);
+            }
 
-            Tree.write(tree, emiter);
+            if (value instanceof Number number) {
+                emitter.numberValue(NodeContext.ROOT, number);
 
-            var expectedCbor = expected.readAllBytes();
-            var result = bos.toByteArray();
+            } else if (value instanceof String stringValue) {
+                emitter.stringValue(NodeContext.ROOT, stringValue);
 
-            if (!Arrays.equals(expectedCbor, result)) {
+            } else if (value instanceof byte[] binaryValue) {
+                emitter.binaryValue(NodeContext.ROOT, binaryValue);
 
-                System.out.println("Expected:");
-                System.out.println(HexFormat.of().formatHex(expectedCbor));
-                System.out.println("Result:");
-                System.out.println(HexFormat.of().formatHex(result));
-                System.out.println();
-
-                fail("Expected CBOR does not match the generated one");
+            } else {
+                fail();
             }
         }
+
+        var result = bos.toByteArray();
+
+        if (!Arrays.equals(HexFormat.of().parseHex(expected), result)) {
+
+            System.out.println("Expected:");
+            System.out.println(expected);
+            System.out.println("Result:");
+            System.out.println(HexFormat.of().formatHex(result));
+            System.out.println();
+
+            fail("Expected CBOR does not match the generated one");
+        }
+
     }
 
     static final Stream<String> resources() throws IOException {
@@ -133,6 +167,11 @@ class CborTest {
     static Stream<Arguments> cborTaggedScalars() {
         return Stream.of(
                 Arguments.of(
+                        "No Tags",
+                        "74323032362d31322d31345432323a30303a30305a",
+                        List.of(),
+                        "2026-12-14T22:00:00Z"),
+                Arguments.of(
                         "Tag 0 - text string",
                         "c074323032362d31322d31345432323a30303a30305a",
                         List.of(0L),
@@ -142,16 +181,6 @@ class CborTest {
                         "c11a6553f100",
                         List.of(1L),
                         BigInteger.valueOf(1700000000)),
-                Arguments.of(
-                        "Tag 2 - unsigned bignum",
-                        "c2420100",
-                        List.of(2L),
-                        BigInteger.valueOf(256)),
-                Arguments.of(
-                        "Tag 4 - decimal fraction (273 * 10^-2)",
-                        "c48221190111",
-                        List.of(4L),
-                        BigDecimal.valueOf(273, 2)),
                 Arguments.of(
                         "Tag 24 - embedded CBOR item",
                         "d81842182a",

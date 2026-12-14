@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
-import java.util.HexFormat;
 
 import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
@@ -44,6 +43,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte BYTE_STRING = (byte) (MajorType.BYTE_STRING.getValue() << 5);
     private static final byte UNSIGNED_INTEGER = (byte) (MajorType.UNSIGNED_INTEGER.getValue() << 5);
     private static final byte NEGATIVE_INTEGER = (byte) (MajorType.NEGATIVE_INTEGER.getValue() << 5);
+    private static final byte TAG = (byte) (MajorType.TAG.getValue() << 5);
     private static final byte MAP = (byte) (MajorType.MAP.getValue() << 5);
     private static final byte ARRAY = (byte) (MajorType.ARRAY.getValue() << 5);
 
@@ -288,7 +288,11 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     // emit a tag represented as unsigned long
     public void tag(long tag) {
-        //TODO
+        try {
+            writeMajorType(TAG, tag);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
