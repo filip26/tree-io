@@ -215,7 +215,7 @@ public interface TreeEmitter {
 
     /**
      * Ends the current map structure. This call must close the scope opened by the
-     * corresponding {@link #beginMap(NodeContext)} call.
+     * corresponding {@link #beginMap(NodeContext, int)} call.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
@@ -238,7 +238,7 @@ public interface TreeEmitter {
 
     /**
      * Ends the current sequence structure. This call must close the scope opened by
-     * the corresponding {@link #beginSequence(NodeContext)} call.
+     * the corresponding {@link #beginSequence(NodeContext, int)} call.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
