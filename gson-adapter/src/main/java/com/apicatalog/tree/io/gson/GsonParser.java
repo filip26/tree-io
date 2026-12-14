@@ -30,7 +30,8 @@ import com.google.gson.stream.JsonReader;
  * object-to-number strategy (see {@link GsonBuilder#setObjectToNumberStrategy})
  * and, when the parser creates the {@link JsonReader}, its strictness is
  * applied. With Gson's defaults, all numbers are read as {@link Double}; use
- * {@link ToNumberPolicy#BIG_DECIMAL} to keep them exact.
+ * {@link LongOrBigNumberStrategy} to keep them exact and typed or
+ * {@link ToNumberPolicy#BIG_DECIMAL}.
  * </p>
  * <p>
  * Numbers must be of a type supported by the Tree I/O API:
