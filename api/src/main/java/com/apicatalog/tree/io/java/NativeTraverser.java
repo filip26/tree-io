@@ -46,6 +46,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
     private NodeType currentNodeType;
     private NodeContext currentNodeContext;
+    private int currentNodeDimension;
 
     public NativeTraverser(Object node) {
         this(node, new ArrayDeque<>(), null);
@@ -65,6 +66,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         this.stack.push(node);
         this.currentNode = node;
         this.currentNodeContext = NodeContext.ROOT;
+        this.currentNodeDimension = -1;
     }
 
     @Override
@@ -106,22 +108,41 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             item = stack.peek();
         }
 
+        // reset structural dimension
+        currentNodeDimension = -1;
+
         // map or collection iterator
         if (item instanceof Iterator<?> it) {
 
             if (!it.hasNext()) {
                 stack.pop(); // remove iterator
                 currentNode = stack.pop();
-                currentNodeType = switch (currentNode) {
-                case Collection<?> col -> NodeType.SEQUENCE;
-                case Map<?, ?> map -> NodeType.MAP;
+
+                switch (currentNode) {
+                case Collection<?> col -> {
+                    currentNodeType = NodeType.SEQUENCE;
+                    currentNodeDimension = col.size();
+                }
+                case Map<?, ?> map -> {
+                    currentNodeType = NodeType.MAP;
+                    currentNodeDimension = map.size();
+                }
+                case Object[] array -> {
+                    currentNodeType = NodeType.SEQUENCE;
+                    currentNodeDimension = array.length;
+                }
                 default -> {
-                    if (currentNode != null && currentNode.getClass().isArray()) {
-                        yield NodeType.SEQUENCE;
+                    // TODO revise, the array above should grab it all
+                    if (it instanceof PrimitiveArrayIternator primitiveArray) {
+                        currentNodeType = NodeType.SEQUENCE;
+                        currentNodeDimension = primitiveArray.length;
+
+                    } else if (currentNode != null && currentNode.getClass().isArray() && currentNode.getClass().getComponentType().isPrimitive()) {
+                        currentNodeType = NodeType.SEQUENCE;
                     }
                     throw new IllegalStateException();
                 }
-                };
+                }
                 currentNodeContext = (NodeContext) stack.pop();
                 depth -= 1;
                 return (Event) stack.pop();
@@ -170,9 +191,10 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(col);
             stack.push(col.iterator());
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = col.size();
             yield Event.BEGIN_SEQUENCE;
         }
         case Map<?, ?> map -> {
@@ -190,6 +212,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
             depth += 1;
             currentNodeType = NodeType.MAP;
+            currentNodeDimension = map.size();
             yield Event.BEGIN_MAP;
         }
 
@@ -203,11 +226,13 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(Event.END_SEQUENCE);
             stack.push(currentNodeContext);
             stack.push(primitives);
-            stack.push(primitiveArrayIterator(primitives));
+            final var primitiveArrayIterator = new PrimitiveArrayIternator(primitives);
+            stack.push(primitiveArrayIterator);
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = primitiveArrayIterator.length;
             yield Event.BEGIN_SEQUENCE;
         }
 
@@ -218,9 +243,10 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(array);
             stack.push(arrayIterator(array));
             stack.push(NodeContext.FIRST_ELEMENT);
-            ;
+
             depth += 1;
             currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = array.length;
             yield Event.BEGIN_SEQUENCE;
         }
 
@@ -253,6 +279,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         this.visited = 0;
         this.currentNode = node;
         this.currentNodeContext = NodeContext.ROOT;
+        this.currentNodeDimension = -1;
     }
 
     /** Gets the total number of nodes visited so far. */
@@ -334,9 +361,8 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     @Override
-    public int structureSize() {
-        // TODO Auto-generated method stub
-        return 0;
+    public int dimension() {
+        return currentNodeDimension;
     }
 
     @Override
@@ -344,24 +370,30 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         this.entryComparator = entryComparator;
     }
 
-    private static Iterator<Object> primitiveArrayIterator(Object primitiveArray) {
-        return new Iterator<Object>() {
-            private int index = 0;
-            private final int length = Array.getLength(primitiveArray);
+    private static class PrimitiveArrayIternator implements Iterator<Object> {
 
-            @Override
-            public boolean hasNext() {
-                return index < length;
-            }
+        final Object array;
+        final int length;
 
-            @Override
-            public Object next() {
-                if (!hasNext()) {
-                    throw new NoSuchElementException();
-                }
-                return Array.get(primitiveArray, index++);
+        int index = 0;
+
+        PrimitiveArrayIternator(Object array) {
+            this.array = array;
+            this.length = Array.getLength(array);
+        }
+
+        @Override
+        public boolean hasNext() {
+            return index < length;
+        }
+
+        @Override
+        public Object next() {
+            if (!hasNext()) {
+                throw new NoSuchElementException();
             }
-        };
+            return Array.get(array, index++);
+        }
     }
 
     private static Iterator<Object> arrayIterator(Object[] array) {

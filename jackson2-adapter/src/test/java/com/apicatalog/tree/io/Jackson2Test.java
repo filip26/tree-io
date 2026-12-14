@@ -25,8 +25,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.apicatalog.tree.io.jakcson.Jackson2Emitter;
-import com.apicatalog.tree.io.jakcson.Jackson2Parser;
+import com.apicatalog.tree.io.jackson.Jackson2Emitter;
+import com.apicatalog.tree.io.jackson.Jackson2Parser;
 import com.fasterxml.jackson.core.JsonFactory;
 
 @TestMethodOrder(OrderAnnotation.class)
@@ -106,8 +106,9 @@ class Jackson2Test {
 
         return Stream.of(new File(url.getPath()).listFiles())
                 .filter(File::isFile)
-                .map(File::getName)
-                .filter(name -> name.endsWith(".json"));
+                .map(File::getName)                
+                .filter(name -> name.endsWith(".json"))
+                .sorted();
     }
 
     static Jackson2Parser newParser(String name) throws IOException {

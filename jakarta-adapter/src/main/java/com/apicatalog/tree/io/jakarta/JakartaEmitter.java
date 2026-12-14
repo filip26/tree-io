@@ -202,7 +202,7 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
      * </p>
      */
     @Override
-    public void beginMap(NodeContext context) {
+    public void beginMap(NodeContext context, int dimension) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {
             throw new IllegalStateException();
         }
@@ -217,7 +217,7 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
      * 
      */
     @Override
-    public void beginSequence(NodeContext context) {
+    public void beginSequence(NodeContext context, int dimension) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {
             throw new IllegalStateException();
         }

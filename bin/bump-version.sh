@@ -16,7 +16,7 @@ echo "Updating main pom.xml..."
 mvn versions:set -DnewVersion="$NEW_VERSION" -DgenerateBackupPoms=false
 
 # 2. Update submodules
-SUBMODULES=("api" "jakarta-adapter" "jackson2-adapter" "cbor-adapter")
+SUBMODULES=("api" "jakarta-adapter" "jackson2-adapter" "cbor-adapter" "gson-adapter")
 
 for MODULE in "${SUBMODULES[@]}"; do
   echo "Updating $MODULE/pom.xml..."

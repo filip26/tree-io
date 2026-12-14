@@ -96,6 +96,12 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
+    public void numberValue(NodeContext context, Number value) {
+        stack.push(value);
+        next(context);
+    }
+    
+    @Override
     public void numericValue(NodeContext context, BigInteger value) {
         stack.push(value);
         next(context);
@@ -114,8 +120,11 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginMap(NodeContext context) {
-        stack.push(new LinkedHashMap<>());
+    public void beginMap(NodeContext context, int dimension) {
+        stack.push(
+                dimension != -1
+                        ? LinkedHashMap.<Object, Object>newLinkedHashMap(dimension)
+                        : new LinkedHashMap<>());
     }
 
     @Override
@@ -124,12 +133,12 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
             next(context);
             return;
         }
-        throw new IllegalStateException();
+        throw new IllegalStateException("Unexpected map end event, procesing=" + stack.peek());
     }
 
     @Override
-    public void beginSequence(NodeContext context) {
-        stack.push(new ArrayList<>());
+    public void beginSequence(NodeContext context, int dimension) {
+        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>());
     }
 
     @Override
@@ -138,7 +147,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
             next(context);
             return;
         }
-        throw new IllegalStateException();
+        throw new IllegalStateException("Unexpected map end event, procesing=" + stack.peek());
     }
 
     @SuppressWarnings("unchecked")
