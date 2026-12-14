@@ -286,6 +286,11 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         stack.pop();
     }
 
+    // emit a tag represented as unsigned long
+    public void tag(long tag) {
+        //TODO
+    }
+
     @Override
     public void close() throws IOException {
         os.close();

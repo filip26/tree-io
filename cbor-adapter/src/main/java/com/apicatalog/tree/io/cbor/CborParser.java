@@ -37,7 +37,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     private NodeContext nodeContext;
     private NodeType nodeType;
     private Object scalar;
-    private final List<Integer> tags;
+    private final List<Long> tags;
 
     // limits
     private int maxMapSize;
@@ -110,7 +110,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return CborAdapter.FEATURES;
     }
 
-    public List<Integer> tags() {
+    public List<Long> tags() {
         return List.copyOf(tags);
     }
 
@@ -316,6 +316,11 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 }
 
             case TAG:
+
+                if (maxNestedTags != -1 && tags.size() == maxNestedTags) {
+                    throw new IllegalStateException();
+                }
+
                 if (symbol == CborAdapter.TAG_2 || symbol == CborAdapter.TAG_3) {
 
                     if (nextEvent() != Event.SCALAR) {
@@ -331,18 +336,17 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                             ? new BigInteger((byte[]) scalar)
                             : new BigInteger((byte[]) scalar).add(BigInteger.ONE).negate();
 
+                    tags.add(symbol == CborAdapter.TAG_2 ? 2L : 3L);
                     return Event.SCALAR;
                 }
 
                 if (symbol == CborAdapter.TAG_4) {
+                    tags.add(4L);
                     return parseBigDecimal();
                 }
 
-                if (maxNestedTags != -1 && tags.size() == maxNestedTags) {
-                    throw new IllegalStateException();
-                }
+                tags.add(decoder.tag(symbol));
 
-                tags.add(symbol); // TODO decode tag and
                 return nextEvent();
 
             default:
@@ -440,6 +444,14 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         int dimension(int initial) {
             try {
                 return (int) getLength(initial); // TODO limit to int
+            } catch (CborException e) {
+                throw new IllegalArgumentException(e);
+            }
+        }
+
+        long tag(int initial) {
+            try {
+                return getLength(initial);
             } catch (CborException e) {
                 throw new IllegalArgumentException(e);
             }
