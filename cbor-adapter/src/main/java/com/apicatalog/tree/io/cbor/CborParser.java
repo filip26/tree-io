@@ -39,6 +39,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     private Object scalar;
     private final List<Integer> tags;
 
+    // limits
+    private int maxMapSize;
+    private int maxArrayLength;
+    private int maxByteArrayLength;
+    private int maxStringLength;
+    private int maxNestedTags;
+
     public CborParser(InputStream stream) {
         this(stream, new ArrayDeque<>());
     }
@@ -51,6 +58,12 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         this.tags = new ArrayList<>();
 
         this.structures.push(new Structure(null, -1));
+
+        this.maxMapSize = -1;
+        this.maxArrayLength = -1;
+        this.maxByteArrayLength = -1;
+        this.maxStringLength = -1;
+        this.maxNestedTags = -1;
     }
 
     public static CborParser newParser(InputStream is) {
@@ -103,6 +116,41 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     public List<Integer> tags() {
         return List.copyOf(tags);
+    }
+
+    public CborParser enableInfiniteMaps(boolean enable) {
+        // TODO
+        return this;
+    }
+
+    public CborParser enableInfiniteArrays(boolean enable) {
+        // TODO
+        return this;
+    }
+
+    public CborParser maxMapSize(int limit) {
+        // TODO
+        return this;
+    }
+
+    public CborParser maxArrayLength(int limit) {
+        // TODO
+        return this;
+    }
+
+    public CborParser maxByteArrayLength(int limit) {
+        // TODO
+        return this;
+    }
+
+    public CborParser maxStringLength(int limit) {
+        // TODO
+        return this;
+    }
+
+    public CborParser maxNestedTags(int limit) {
+        // TODO
+        return this;
     }
 
     @Override
@@ -160,12 +208,26 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         try {
             switch (majorType) {
             case MAP:
-                structures.push(new Structure(NodeType.MAP, decoder.dimension(symbol)));
+
+                var mapSize = decoder.dimension(symbol);
+
+                if (mapSize > maxMapSize) {
+                    throw new IllegalStateException();
+                }
+
+                structures.push(new Structure(NodeType.MAP, mapSize));
                 nodeType = NodeType.MAP;
                 return Event.BEGIN_MAP;
 
             case ARRAY:
-                structures.push(new Structure(NodeType.SEQUENCE, decoder.dimension(symbol)));
+
+                var arrayLength = decoder.dimension(symbol);
+
+                if (arrayLength > maxArrayLength) {
+                    throw new IllegalStateException();
+                }
+
+                structures.push(new Structure(NodeType.SEQUENCE, arrayLength));
                 nodeType = NodeType.SEQUENCE;
                 return Event.BEGIN_SEQUENCE;
 
@@ -270,7 +332,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             case TAG:
                 if (symbol == CborAdapter.TAG_2 || symbol == CborAdapter.TAG_3) {
 
-                    if (next() != Event.SCALAR) {
+                    if (nextEvent() != Event.SCALAR) {
                         throw new IllegalArgumentException();
                     }
 
@@ -290,7 +352,10 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     return parseBigDecimal();
                 }
 
-                // TODO tags.size() < MAX_NESTED_TAGS
+                if (tags.size() == maxNestedTags) {
+                    throw new IllegalStateException();
+                }
+
                 tags.add(symbol); // TODO decode tag and
                 return nextEvent();
 
@@ -332,7 +397,6 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
 
         nodeType = NodeType.NUMBER;
-//        structures.peek().plusOne();
         return Event.SCALAR;
     }
 

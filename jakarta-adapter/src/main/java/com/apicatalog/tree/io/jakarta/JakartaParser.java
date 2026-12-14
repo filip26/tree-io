@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -18,6 +19,9 @@ import jakarta.json.stream.JsonParser;
 import jakarta.json.stream.JsonParserFactory;
 
 public final class JakartaParser implements TreeParser, TreeProcessor, Closeable {
+
+    private static final BigDecimal LONG_MIN = BigDecimal.valueOf(Long.MIN_VALUE);
+    private static final BigDecimal LONG_MAX = BigDecimal.valueOf(Long.MAX_VALUE);
 
     private final JsonParser parser;
     private final Deque<NodeContext> contexts;
@@ -122,9 +126,15 @@ public final class JakartaParser implements TreeParser, TreeProcessor, Closeable
 
     @Override
     public Number numberValue() {
-        return parser.isIntegralNumber()
-                ? parser.getLong()
-                : parser.getBigDecimal();
+        final BigDecimal number = parser.getBigDecimal();
+        if (parser.isIntegralNumber()) {
+            // getLong() wraps around values out of the long range, as
+            // BigDecimal#longValue() does
+            return number.compareTo(LONG_MIN) >= 0 && number.compareTo(LONG_MAX) <= 0
+                    ? (Number) number.longValue()
+                    : number.toBigInteger();
+        }
+        return number;
     }
 
     @Override

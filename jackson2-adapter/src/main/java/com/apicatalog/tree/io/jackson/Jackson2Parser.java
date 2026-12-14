@@ -3,7 +3,6 @@ package com.apicatalog.tree.io.jackson;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -16,6 +15,7 @@ import com.apicatalog.tree.io.TreeParser;
 import com.apicatalog.tree.io.TreeProcessor;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonParser.NumberType;
 
 public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeable {
 
@@ -44,10 +44,6 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
         return new Jackson2Parser(factory.createParser(is));
     }
 
-    public static Jackson2Parser newParser(Reader reader, JsonFactory factory) throws IOException {
-        return new Jackson2Parser(factory.createParser(reader));
-    }
-
     @Override
     public Features features() {
         return Jackson2Adapter.FEATURES;
@@ -62,9 +58,7 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
             contexts.pop();
             contexts.push(NodeContext.ELEMENT);
         }
-
         try {
-
             return switch (parser.nextToken()) {
             case START_OBJECT -> {
                 contexts.push(NodeContext.FIRST_ENTRY_KEY);
@@ -117,7 +111,9 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
                 nodeType = NodeType.NUMBER;
                 scalar = switch (parser.currentToken()) {
                 case VALUE_NUMBER_FLOAT -> parser.getDecimalValue();
-                case VALUE_NUMBER_INT -> parser.getLongValue();
+                case VALUE_NUMBER_INT -> parser.getNumberType() == NumberType.BIG_INTEGER
+                        ? parser.getBigIntegerValue()
+                        : (Number) parser.getLongValue();
                 default -> throw new IllegalStateException(
                         """
                         Expected number token, but have=%s
