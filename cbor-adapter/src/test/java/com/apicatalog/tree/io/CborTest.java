@@ -83,6 +83,45 @@ class CborTest {
         }
     }
 
+    @ParameterizedTest
+    @MethodSource({ "numbers" })
+    void testParseNumber(Number number, String cbor) throws IOException, ClassNotFoundException {
+
+        try (var parser = CborParser.newParser(new ByteArrayInputStream(HexFormat.of().parseHex(cbor)))) {
+            var result = Tree.read(parser);
+
+            assertEquals(NodeContext.ROOT, parser.context());
+            assertNull(parser.nodeType());
+
+            assertEquals(number, result);
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource({ "numbers" })
+    void testEmitNumber(Number number, String cbor) throws IOException, ClassNotFoundException {
+
+        var bos = new ByteArrayOutputStream();
+
+        try (var emitter = new CborEmitter(bos)) {
+            emitter.numberValue(NodeContext.ROOT, number);
+        }
+
+        var expected = HexFormat.of().parseHex(cbor);
+        var result = bos.toByteArray();
+
+        if (!Arrays.equals(expected, result)) {
+
+            System.out.println("Expected:");
+            System.out.println(HexFormat.of().formatHex(expected));
+            System.out.println("Result:");
+            System.out.println(HexFormat.of().formatHex(result));
+            System.out.println();
+
+            fail("Expected CBOR does not match the generated one");
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("cborTaggedScalars")
     void testParseTaggedScalars(String description, String cbor, List<Long> expetedTags, Object expectedValue)
@@ -181,7 +220,7 @@ class CborTest {
                         "Tag 1 - epoch integer",
                         "c11a6553f100",
                         List.of(1L),
-                        BigInteger.valueOf(1700000000)),
+                        1700000000),
                 Arguments.of(
                         "Tag 24 - embedded CBOR item",
                         "d81842182a",
@@ -196,12 +235,160 @@ class CborTest {
                         "Tag 256 - 2-byte tag wrapping uint 1",
                         "d9010001",
                         List.of(256L),
-                        BigInteger.valueOf(1)),
+                        1),
                 Arguments.of(
                         "Nested tags - Tag 21 wrapping Tag 32 URI",
                         "d5d8207368747470733a2f2f6578616d706c652e636f6d",
                         List.of(21L, 32L),
                         "https://example.com"));
+    }
+
+    static Stream<Arguments> numbers() {
+        return Stream.of(
+
+                // Unsigned integers: CBOR major type 0
+
+                Arguments.of(0, "00"), // Zero
+                Arguments.of(1, "01"), // Smallest positive integer
+                Arguments.of(23, "17"), // Largest integer encoded directly in the initial byte
+                Arguments.of(24, "1818"), // First integer requiring 1 additional byte
+                Arguments.of(255, "18FF"), // Largest integer encoded using 1 additional byte
+                Arguments.of(256, "190100"), // First integer requiring 2 additional bytes
+                Arguments.of(65535, "19FFFF"), // Largest integer encoded using 2 additional bytes
+                Arguments.of(65536, "1A00010000"), // First integer requiring 4 additional bytes
+                Arguments.of(4294967295L, "1AFFFFFFFF"), // Largest unsigned 32-bit integer (2^32 - 1)
+                Arguments.of(4294967296L, "1B0000000100000000"), // First integer requiring 8 additional bytes (2^32)
+                Arguments.of(Long.MAX_VALUE, "1B7FFFFFFFFFFFFFFF"), // Largest positive Java long (2^63 - 1)
+                Arguments.of(new BigInteger("9223372036854775808"), "1B8000000000000000"), // First unsigned integer
+                                                                                           // exceeding Long.MAX_VALUE
+                                                                                           // (2^63)
+                Arguments.of(new BigInteger("18446744073709551614"), "1BFFFFFFFFFFFFFFFE"), // Second-largest unsigned
+                                                                                            // 64-bit integer
+                Arguments.of(new BigInteger("18446744073709551615"), "1BFFFFFFFFFFFFFFFF"), // Largest unsigned 64-bit
+                                                                                            // integer (2^64 - 1)
+
+                // Negative integers: CBOR major type 1
+                // CBOR encodes the argument as -1 - value.
+
+                Arguments.of(-1, "20"), // -1
+                Arguments.of(-2, "21"), // -2
+                Arguments.of(-23, "36"), // -23
+                Arguments.of(-24, "37"), // Smallest negative integer encoded directly
+                Arguments.of(-25, "3818"), // First negative integer requiring 1 additional byte
+                Arguments.of(-256, "38FF"), // Largest negative argument encoded using 1 additional byte
+                Arguments.of(-257, "390100"), // First negative integer requiring 2 additional bytes
+                Arguments.of(-65536, "39FFFF"), // Largest negative argument encoded using 2 additional bytes
+                Arguments.of(-65537, "3A00010000"), // First negative integer requiring 4 additional bytes
+                Arguments.of(Long.MIN_VALUE, "3B7FFFFFFFFFFFFFFF"), // Smallest Java long (-2^63)
+                Arguments.of(BigInteger.ONE.shiftLeft(64).negate(), "3BFFFFFFFFFFFFFFFF"), // -2^64; smallest value
+                                                                                           // representable by major
+                                                                                           // type 1
+
+                // Positive bignums: CBOR tag 2
+                // The byte string contains the unsigned big-endian magnitude.
+
+                Arguments.of(BigInteger.ONE.shiftLeft(64), "C249010000000000000000"), // 2^64; first positive bignum
+                Arguments.of(BigInteger.ONE.shiftLeft(64).add(BigInteger.ONE), "C249010000000000000001"), // 2^64 + 1
+                Arguments.of(BigInteger.ONE.shiftLeft(72).subtract(BigInteger.ONE), "C249FFFFFFFFFFFFFFFFFF"), // 2^72 -
+                                                                                                               // 1
+                Arguments.of(BigInteger.ONE.shiftLeft(72), "C24A01000000000000000000"), // 2^72; first magnitude
+                                                                                        // requiring 10 bytes
+                Arguments.of(BigInteger.ONE.shiftLeft(72).add(BigInteger.ONE), "C24A01000000000000000001"), // 2^72 + 1
+                Arguments.of(BigInteger.ONE.shiftLeft(128).subtract(BigInteger.ONE),
+                        "C250FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"), // 2^128 - 1
+                Arguments.of(BigInteger.ONE.shiftLeft(128), "C2510100000000000000000000000000000000"), // 2^128
+                Arguments.of(BigInteger.ONE.shiftLeft(128).add(BigInteger.ONE),
+                        "C2510100000000000000000000000000000001"), // 2^128 + 1
+                Arguments.of(BigInteger.ONE.shiftLeft(256).subtract(BigInteger.ONE),
+                        "C25820FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"), // 2^256 - 1
+                Arguments.of(BigInteger.ONE.shiftLeft(256),
+                        "C25821010000000000000000000000000000000000000000000000000000000000000000"), // 2^256
+                Arguments.of(BigInteger.ONE.shiftLeft(256).add(BigInteger.ONE),
+                        "C25821010000000000000000000000000000000000000000000000000000000000000001"), // 2^256 + 1
+
+                // Negative bignums: CBOR tag 3
+                // The byte string contains the unsigned magnitude -1 - value.
+
+                Arguments.of(BigInteger.ONE.shiftLeft(64).negate().subtract(BigInteger.ONE), "C349010000000000000000"), // -2^64
+                                                                                                                        // -
+                                                                                                                        // 1
+                Arguments.of(BigInteger.ONE.shiftLeft(64).negate().subtract(BigInteger.TWO), "C349010000000000000001"), // -2^64
+                                                                                                                        // -
+                                                                                                                        // 2
+                Arguments.of(BigInteger.ONE.shiftLeft(72).negate(), "C349FFFFFFFFFFFFFFFFFF"), // -2^72
+                Arguments.of(BigInteger.ONE.shiftLeft(72).negate().subtract(BigInteger.ONE),
+                        "C34A01000000000000000000"), // -2^72 - 1
+                Arguments.of(BigInteger.ONE.shiftLeft(72).negate().subtract(BigInteger.TWO),
+                        "C34A01000000000000000001"), // -2^72 - 2
+                Arguments.of(BigInteger.ONE.shiftLeft(128).negate().add(BigInteger.ONE),
+                        "C350FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE"), // -2^128 + 1
+                Arguments.of(BigInteger.ONE.shiftLeft(128).negate(), "C350FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"), // -2^128
+                Arguments.of(BigInteger.ONE.shiftLeft(128).negate().subtract(BigInteger.ONE),
+                        "C3510100000000000000000000000000000000"), // -2^128 - 1
+                Arguments.of(BigInteger.ONE.shiftLeft(256).negate().add(BigInteger.ONE),
+                        "C35820FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE"), // -2^256 + 1
+                Arguments.of(BigInteger.ONE.shiftLeft(256).negate(),
+                        "C35820FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"), // -2^256
+                Arguments.of(BigInteger.ONE.shiftLeft(256).negate().subtract(BigInteger.ONE),
+                        "C35821010000000000000000000000000000000000000000000000000000000000000000"), // -2^256 - 1
+
+                // Decimal fractions: CBOR tag 4
+                // Encoded as [exponent, mantissa].
+                // Value = mantissa * 10^exponent.
+
+                Arguments.of(new BigDecimal("0"), "C4820000"), // 0 * 10^0
+                Arguments.of(new BigDecimal("0.0"), "C4822000"), // 0 * 10^-1
+                Arguments.of(new BigDecimal("0.00"), "C4822100"), // 0 * 10^-2
+                Arguments.of(new BigDecimal("1.5"), "C482200F"), // 15 * 10^-1
+                Arguments.of(new BigDecimal("-1.5"), "C482202E"), // -15 * 10^-1
+                Arguments.of(new BigDecimal("12.34"), "C482211904D2"), // 1234 * 10^-2
+                Arguments.of(new BigDecimal("12300"), "C4820019300C"), // 12300 * 10^0
+                Arguments.of(new BigDecimal("0.000001"), "C4822501"), // 1 * 10^-6
+                Arguments.of(new BigDecimal("1E+100"), "C482186401"), // 1 * 10^100
+                Arguments.of(new BigDecimal("1E-100"), "C482386301"), // 1 * 10^-100
+
+                // Float16: CBOR additional information 25 (IEEE 754 binary16)
+
+                Arguments.of(0.0f, "F90000"), // Positive zero
+                Arguments.of(-0.0f, "F98000"), // Negative zero
+                Arguments.of(1.0f, "F93C00"), // Positive one
+                Arguments.of(-1.0f, "F9BC00"), // Negative one
+                Arguments.of(2.0f, "F94000"), // Positive two
+                Arguments.of(0.5f, "F93800"), // One half
+                Arguments.of(65504.0f, "F97BFF"), // Largest finite binary16 value
+                Arguments.of(0.00006103515625f, "F90400"), // Smallest positive normal binary16 value (2^-14)
+                Arguments.of(5.960464477539063e-8f, "F90001"), // Smallest positive subnormal binary16 value (2^-24)
+                Arguments.of(Float.POSITIVE_INFINITY, "F97C00"), // Positive infinity
+                Arguments.of(Float.NEGATIVE_INFINITY, "F9FC00"), // Negative infinity
+                Arguments.of(Float.NaN, "F97E00"), // NaN
+
+                // Float32: CBOR additional information 26 (IEEE 754 binary32)
+
+                Arguments.of(1.1f, "FA3F8CCCCD"), // 1.1 as binary32
+                Arguments.of(-1.1f, "FABF8CCCCD"), // -1.1 as binary32
+                Arguments.of(0.1f, "FA3DCCCCCD"), // 0.1 as binary32
+                Arguments.of(Float.MIN_VALUE, "FA00000001"), // Smallest positive subnormal binary32 value
+                Arguments.of(Float.MIN_NORMAL, "FA00800000"), // Smallest positive normal binary32 value
+                Arguments.of(Float.MAX_VALUE, "FA7F7FFFFF"), // Largest finite binary32 value
+                Arguments.of(Float.POSITIVE_INFINITY, "FA7F800000"), // Positive infinity
+                Arguments.of(Float.NEGATIVE_INFINITY, "FAFF800000"), // Negative infinity
+                Arguments.of(Float.NaN, "FA7FC00000"), // NaN
+
+                // Float64: CBOR additional information 27 (IEEE 754 binary64)
+
+                Arguments.of(0.0d, "FB0000000000000000"), // Positive zero
+                Arguments.of(-0.0d, "FB8000000000000000"), // Negative zero
+                Arguments.of(0.1d, "FB3FB999999999999A"), // 0.1 as binary64
+                Arguments.of(-0.1d, "FBBFB999999999999A"), // -0.1 as binary64
+                Arguments.of(1.1d, "FB3FF199999999999A"), // 1.1 as binary64
+                Arguments.of(-1.1d, "FBBFF199999999999A"), // -1.1 as binary64
+                Arguments.of(Double.MIN_VALUE, "FB0000000000000001"), // Smallest positive subnormal binary64 value
+                Arguments.of(Double.MIN_NORMAL, "FB0010000000000000"), // Smallest positive normal binary64 value
+                Arguments.of(Double.MAX_VALUE, "FB7FEFFFFFFFFFFFFF"), // Largest finite binary64 value
+                Arguments.of(Double.POSITIVE_INFINITY, "FB7FF0000000000000"), // Positive infinity
+                Arguments.of(Double.NEGATIVE_INFINITY, "FBFFF0000000000000"), // Negative infinity
+                Arguments.of(Double.NaN, "FB7FF8000000000000") // NaN
+        );
     }
 
     static Object deserialize(byte[] bytes) throws IOException, ClassNotFoundException {
@@ -224,42 +411,43 @@ class CborTest {
         }
     }
 
-    public static void main(String[] args) throws IOException, ClassNotFoundException {
-        var list = List.of(
-                // integers: Long if it fits, otherwise BigInteger
-                new BigInteger("-9223372036854775809"),
-                Long.MIN_VALUE,
-                -1L,
-                0L,
-                0L,
-                1L,
-                2147483648L,
-                Long.MAX_VALUE,
-                new BigInteger("9223372036854775808"),
-                new BigInteger("1234567890123456789012345678901234567890"),
-                // a fraction: BigDecimal, keeping the scale
-                new BigDecimal("-1.5"),
-                new BigDecimal("-0.0"),
-                -0.0,
-                new BigDecimal("0.0"),
-                new BigDecimal("1.0"),
-                new BigDecimal("1.10"),
-                // an exponent: BigDecimal, even when the value is integral
-                new BigDecimal("1e-3"),
-                new BigDecimal("100e-2"),
-                new BigDecimal("1e0"),
-                new BigDecimal("1.5e1"),
-                new BigDecimal("1e3"),
-                new BigDecimal("1E3"),
-                new BigDecimal("1e+3"),
-                // beyond the range of double
-                new BigDecimal("1e-400"),
-                new BigDecimal("1e400"),
-                // beyond the precision of double
-                new BigDecimal("0.1000000000000000055511151231257827"),
-                new BigDecimal("12345678901234567890.5"));
-
-//        write("unicode-1", "hello");
-        write("numeric-values", list);
-    }
+//
+//    public static void main(String[] args) throws IOException, ClassNotFoundException {
+//        var list = List.of(
+//                // integers: Long if it fits, otherwise BigInteger
+//                new BigInteger("-9223372036854775809"),
+//                Long.MIN_VALUE,
+//                -1L,
+//                0L,
+//                0L,
+//                1L,
+//                2147483648L,
+//                Long.MAX_VALUE,
+//                new BigInteger("9223372036854775808"),
+//                new BigInteger("1234567890123456789012345678901234567890"),
+//                // a fraction: BigDecimal, keeping the scale
+//                new BigDecimal("-1.5"),
+//                new BigDecimal("-0.0"),
+//                -0.0,
+//                new BigDecimal("0.0"),
+//                new BigDecimal("1.0"),
+//                new BigDecimal("1.10"),
+//                // an exponent: BigDecimal, even when the value is integral
+//                new BigDecimal("1e-3"),
+//                new BigDecimal("100e-2"),
+//                new BigDecimal("1e0"),
+//                new BigDecimal("1.5e1"),
+//                new BigDecimal("1e3"),
+//                new BigDecimal("1E3"),
+//                new BigDecimal("1e+3"),
+//                // beyond the range of double
+//                new BigDecimal("1e-400"),
+//                new BigDecimal("1e400"),
+//                // beyond the precision of double
+//                new BigDecimal("0.1000000000000000055511151231257827"),
+//                new BigDecimal("12345678901234567890.5"));
+//
+////        write("unicode-1", "hello");
+//        write("numeric-values", list);
+//    }
 }

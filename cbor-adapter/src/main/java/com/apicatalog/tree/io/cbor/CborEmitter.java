@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HexFormat;
 
 import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
@@ -349,7 +350,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     private void writeFloat16(float value) throws IOException {
         int bits = Short.toUnsignedInt(Float.floatToFloat16(value));
-        os.write(SPECIAL | 25);
+        os.write(CborAdapter.IEEE_754_HALF_PRECISION_FLOAT);
         os.write((bits >> 8) & 0xFF);
         os.write(bits & 0xFF);
     }
