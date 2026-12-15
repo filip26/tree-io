@@ -27,6 +27,10 @@ import co.nstant.in.cbor.model.MajorType;
 import co.nstant.in.cbor.model.SimpleValueType;
 import co.nstant.in.cbor.model.SpecialType;
 
+/**
+ * Pull-based parser that reads Concise Binary Object Representation (CBOR) data
+ * from an {@link InputStream} and exposes it as a stream of tree events.
+ */
 public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     private final InputStream is;
@@ -44,11 +48,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     private int maxArrayLength;
     private int maxNestedTags;
 
+    /**
+     * Creates a new CBOR parser for the specified input stream with no size or
+     * nesting limits.
+     *
+     * @param stream the input stream containing CBOR-encoded data
+     */
     public CborParser(InputStream stream) {
-        this(stream, new ArrayDeque<>());
-    }
-
-    public CborParser(InputStream stream, Deque<NodeType> nodes) {
         this.is = stream;
         this.structures = new ArrayDeque<>();
 
@@ -62,83 +68,164 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         this.maxNestedTags = -1;
     }
 
-    public static CborParser newParser(InputStream is) {
-        return new CborParser(is);
-    }
-
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Number numberValue() {
         return (Number) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String stringValue() {
         return (String) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public byte[] binaryValue() {
         return (byte[]) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public NodeType nodeType() {
         return nodeType;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public NodeContext context() {
         return nodeContext;
     }
 
+    /**
+     * Returns the number of elements or entries processed so far in the current
+     * enclosing structure.
+     *
+     * @return the element or entry counter for the active structure
+     */
     public long counter() {
         return structures.peek().counter;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public long dimension() {
         return structures.peek().dimension;
     }
 
+    /**
+     * Closes the underlying {@link InputStream}.
+     *
+     * @throws IOException if an I/O error occurs while closing the stream
+     */
     @Override
     public void close() throws IOException {
         is.close();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Features features() {
         return CborAdapter.FEATURES;
     }
 
+    /**
+     * Returns an unmodifiable snapshot of the semantic tags attached to the current
+     * data item.
+     *
+     * @return an immutable list of CBOR tag numbers
+     */
     public List<Long> tags() {
         return List.copyOf(tags);
     }
 
+    /**
+     * Clears any configured map size limit so indefinite or arbitrary-sized maps
+     * are allowed.
+     *
+     * @param enable flag indicating map size allowance
+     * @return this parser instance
+     */
     public CborParser enableInfiniteMaps(boolean enable) {
         this.maxMapSize = -1;
         return this;
     }
 
+    /**
+     * Clears any configured array length limit so indefinite or arbitrary-length
+     * arrays are allowed.
+     *
+     * @param enable flag indicating array length allowance
+     * @return this parser instance
+     */
     public CborParser enableInfiniteArrays(boolean enable) {
         this.maxArrayLength = -1;
         return this;
     }
 
+    /**
+     * Sets the maximum allowed entry count for CBOR maps, or {@code -1} for no
+     * limit.
+     *
+     * @param limit the maximum map size, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxMapSize(int limit) {
         this.maxMapSize = limit;
         return this;
     }
 
+    /**
+     * Sets the maximum allowed element count for CBOR arrays, or {@code -1} for no
+     * limit.
+     *
+     * @param limit the maximum array length, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxArrayLength(int limit) {
         this.maxArrayLength = limit;
         return this;
     }
 
+    /**
+     * Sets the maximum number of nested CBOR tags allowed on a single item, or
+     * {@code -1} for no limit.
+     *
+     * @param limit the maximum nested tag count, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxNestedTags(int limit) {
         this.maxNestedTags = limit;
         return this;
     }
 
+    /**
+     * Advances to and returns the next {@link Event} from the CBOR stream, or
+     * {@code null} when the root stream ends.
+     *
+     * @return the next tree event, or {@code null} at end of stream
+     * @throws UncheckedIOException     if an I/O error occurs while reading from
+     *                                  the stream
+     * @throws IllegalArgumentException if malformed or unsupported CBOR data is
+     *                                  encountered
+     * @throws IllegalStateException    if a configured size or tag limit is
+     *                                  exceeded
+     */
     @Override
     public Event next() {
 
@@ -230,13 +317,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 return Event.SCALAR;
 
             case UNSIGNED_INTEGER:
-                scalar = decoder.unsignedIntegerValue(symbol);
+                scalar = decoder.numberValue(symbol, false);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
 
             case NEGATIVE_INTEGER:
-                scalar = decoder.negativeIntegerValue(symbol);
+                scalar = decoder.numberValue(symbol, true);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
@@ -373,19 +460,17 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
         var mantisa = scalar;
 
-        if (exponent instanceof Number e && mantisa instanceof Number m) {
-            scalar = toBigDecimal(e, m);
-
-        } else {
-            throw new IllegalStateException();
-        }
-
         if (nextEvent() != Event.END_SEQUENCE && dimension() != 2) {
             throw new IllegalArgumentException();
         }
 
-        nodeType = NodeType.NUMBER;
-        return Event.SCALAR;
+        if (exponent instanceof Number e && mantisa instanceof Number m) {
+            scalar = toBigDecimal(e, m);
+            nodeType = NodeType.NUMBER;
+            return Event.SCALAR;
+        }
+
+        throw new IllegalArgumentException();
     }
 
     private static BigDecimal toBigDecimal(Number exponent, Number mantisa) {
@@ -429,14 +514,6 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
         byte[] binaryValue(int symbol) throws CborException {
             return byteStringDecoder.decode(symbol).getBytes();
-        }
-
-        Number unsignedIntegerValue(int initialByte) throws CborException {
-            return uintValue(initialByte, false);
-        }
-
-        Number negativeIntegerValue(int initialByte) throws CborException {
-            return uintValue(initialByte, true);
         }
 
         long longValue(int initial) {
@@ -485,7 +562,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return super.nextSymbol();
         }
 
-        Number uintValue(int initialByte, boolean isNegative) throws CborException {
+        Number numberValue(int initialByte, boolean isNegative) throws CborException {
             return switch (AdditionalInformation.ofByte(initialByte)) {
 
             case DIRECT -> {
@@ -525,6 +602,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     if (uint32 >= Integer.MIN_VALUE) {
                         yield (int) uint32;
                     }
+
                 } else if (uint32 <= Integer.MAX_VALUE) {
                     yield (int) uint32;
                 }
@@ -548,7 +626,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     yield isNegative ? -1 : 0;
                 }
 
-                if (uint64 >= 0) {
+                if (uint64 > 0) {
                     yield isNegative ? -uint64 - 1 : uint64;
                 }
 
