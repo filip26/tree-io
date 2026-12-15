@@ -151,7 +151,7 @@ public interface TreeEmitter {
      * @throws IllegalStateException
      */
     default void numericValue(NodeContext context, int value) {
-        numericValue(context, BigInteger.valueOf(value));
+        numericValue(context, (long)value);
     }
 
     /**
@@ -188,7 +188,7 @@ public interface TreeEmitter {
      * @throws IllegalStateException
      */
     default void numericValue(NodeContext context, float value) {
-        numericValue(context, BigDecimal.valueOf(value));
+        numericValue(context, (double)value);
     }
 
     /**

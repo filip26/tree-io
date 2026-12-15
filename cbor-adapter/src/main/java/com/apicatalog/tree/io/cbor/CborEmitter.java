@@ -34,11 +34,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte TRUE = (byte) 0xF5;
     private static final byte FALSE = (byte) 0xF4;
 
-    private static final byte ONE_BYTE = (byte) AdditionalInformation.ONE_BYTE.getValue();
-    private static final byte TWO_BYTES = (byte) AdditionalInformation.TWO_BYTES.getValue();
-    private static final byte FOUR_BYTES = (byte) AdditionalInformation.FOUR_BYTES.getValue();
-    private static final byte EIGHT_BYTES = (byte) AdditionalInformation.EIGHT_BYTES.getValue();
-
     private static final byte UNICODE_STRING = (byte) (MajorType.UNICODE_STRING.getValue() << 5);
     private static final byte BYTE_STRING = (byte) (MajorType.BYTE_STRING.getValue() << 5);
     private static final byte UNSIGNED_INTEGER = (byte) (MajorType.UNSIGNED_INTEGER.getValue() << 5);
@@ -46,6 +41,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte TAG = (byte) (MajorType.TAG.getValue() << 5);
     private static final byte MAP = (byte) (MajorType.MAP.getValue() << 5);
     private static final byte ARRAY = (byte) (MajorType.ARRAY.getValue() << 5);
+    private static final byte SPECIAL = (byte) (MajorType.SPECIAL.getValue() << 5);
 
     private static final BigInteger MINUS_ONE = BigInteger.ONE.negate();
 
@@ -275,41 +271,11 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     private void bigInteger(NodeContext context, boolean isNegative, BigInteger value) {
+
         try {
-
-            var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
-
-            // uint8
-            if (value.bitLength() <= 8) {
-
-                if (value.intValue() < 24) {
-                    os.write(type | value.intValue());
-                    return;
-                }
-
-                os.write(type | ONE_BYTE);
-                os.write(value.intValue());
-                return;
-            }
-
-            // uint16
-            if (value.bitLength() <= 16) {
-                os.write(type | TWO_BYTES);
-                writeUint16(value.intValue());
-                return;
-            }
-
-            // uint32
-            if (value.bitLength() <= 32) {
-                os.write(type | FOUR_BYTES);
-                writeUint32(value.intValue());
-                return;
-            }
-
-            // uint64
             if (value.bitLength() <= 64) {
-                os.write(type | EIGHT_BYTES);
-                writeUint64(value);
+                var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
+                writeMajorType(type, value.longValue());
                 return;
             }
 
@@ -325,6 +291,37 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private void writeMajorType(int type, long number) throws IOException {
+
+        var bits = Long.SIZE - Long.numberOfLeadingZeros(number);
+
+        if (bits <= 8) {
+            if (number < 24L) {
+                os.write(type | (int) number);
+                return;
+            }
+
+            os.write(type | AdditionalInformation.ONE_BYTE.getValue());
+            os.write((int) number);
+            return;
+        }
+
+        if (bits <= 16) {
+            os.write(type | AdditionalInformation.TWO_BYTES.getValue());
+            writeUint16((int) number);
+            return;
+        }
+
+        if (bits <= 32) {
+            os.write(type | AdditionalInformation.FOUR_BYTES.getValue());
+            writeUint32((int) number);
+            return;
+        }
+
+        os.write(type | AdditionalInformation.EIGHT_BYTES.getValue());
+        writeUint64(number);
     }
 
     private void writeUint16(int uint16) throws IOException {
@@ -350,61 +347,11 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.write((int) (uint64 & 0xFF));
     }
 
-    private void writeUint64(BigInteger value) throws IOException {
-        byte[] bytes = value.toByteArray();
-        // BigInteger.toByteArray() uses big-endian two's complement and may include a
-        // leading 0x00 sign byte
-        // or fewer than 8 bytes for values < 2^56.
-
-        int index = Math.max(0, bytes.length - 8);
-
-        for (int i = bytes.length - index; i < 8; i++) {
-            os.write(0);
-        }
-
-        os.write(bytes, index, bytes.length - index);
-    }
-
     private void writeFloat16(float value) throws IOException {
-        int bits = fromFloat(value);
-        os.write((byte) ((7 << 5) | 25));
-        os.write((byte) ((bits >> 8) & 0xFF));
-        os.write((byte) ((bits >> 0) & 0xFF));
-    }
-
-    /**
-     * @param fval the float value
-     * @return all higher 16 bits as 0 for all results
-     * @see <a href="http://stackoverflow.com/a/6162687">Stack Overflow</a>
-     */
-    private static int fromFloat(float fval) {
-        int fbits = Float.floatToIntBits(fval);
-        int sign = fbits >>> 16 & 0x8000; // sign only
-        int val = 0x1000 + fbits & 0x7fffffff; // rounded value
-
-        if (val >= 0x47800000) // might be or become NaN/Inf
-        { // avoid Inf due to rounding
-            if ((fbits & 0x7fffffff) >= 0x47800000) { // is or must become
-                                                      // NaN/Inf
-                if (val < 0x7f800000) {// was value but too large
-                    return sign | 0x7c00; // make it +/-Inf
-                }
-                return sign | 0x7c00 | // remains +/-Inf or NaN
-                        (fbits & 0x007fffff) >>> 13; // keep NaN (and
-                                                     // Inf) bits
-            }
-            return sign | 0x7bff; // unrounded not quite Inf
-        }
-        if (val >= 0x38800000) { // remains normalized value
-            return sign | val - 0x38000000 >>> 13; // exp - 127 + 15
-        }
-        if (val < 0x33000000) { // too small for subnormal
-            return sign; // becomes +/-0
-        }
-        val = (fbits & 0x7fffffff) >>> 23; // tmp exp for subnormal calc
-        return sign | ((fbits & 0x7fffff | 0x800000) // add subnormal bit
-                + (0x800000 >>> val - 102) // round depending on cut off
-                >>> 126 - val); // div by 2^(1-(exp-127+15)) and >> 13 | exp=0
+        int bits = Short.toUnsignedInt(Float.floatToFloat16(value));
+        os.write(SPECIAL | 25);
+        os.write((bits >> 8) & 0xFF);
+        os.write(bits & 0xFF);
     }
 
     private static byte[] unsignedMagnitude(BigInteger value) {
@@ -415,36 +362,5 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
 
         return bytes;
-    }
-
-    private void writeMajorType(int type, long number) throws IOException {
-
-        var bits = Long.SIZE - Long.numberOfLeadingZeros(number);
-
-        if (bits <= 8) {
-            if (number < 24L) {
-                os.write(type | (int) number);
-                return;
-            }
-
-            os.write(type | ONE_BYTE);
-            os.write((int) number);
-            return;
-        }
-
-        if (bits <= 16) {
-            os.write(type | TWO_BYTES);
-            writeUint16((int) number);
-            return;
-        }
-
-        if (bits <= 32) {
-            os.write(type | FOUR_BYTES);
-            writeUint32((int) number);
-            return;
-        }
-
-        os.write(type | EIGHT_BYTES);
-        writeUint64(number);
     }
 }
