@@ -142,7 +142,7 @@ public interface TreeEmitter {
     }
 
     /**
-     * Adds an integer value, signed 32-bit.
+     * Adds an integer value, 32-bit.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
@@ -155,7 +155,7 @@ public interface TreeEmitter {
     }
 
     /**
-     * Adds a long integer value, signed 64-bit.
+     * Adds a long integer value, 64-bit.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
@@ -238,11 +238,11 @@ public interface TreeEmitter {
      * @param dimension an optional dimension, {@code -1} for undefined
      * @throws UncheckedIOException if an I/O error occurs during serialization.
      */
-    void beginMap(NodeContext context, int dimension);
+    void beginMap(NodeContext context, long dimension);
 
     /**
      * Ends the current map structure. This call must close the scope opened by the
-     * corresponding {@link #beginMap(NodeContext, int)} call.
+     * corresponding {@link #beginMap(NodeContext, long)} call.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
@@ -261,11 +261,11 @@ public interface TreeEmitter {
      * @throws UncheckedIOException  if an I/O error occurs during serialization.
      * @throws IllegalStateException
      */
-    void beginSequence(NodeContext context, int dimension);
+    void beginSequence(NodeContext context, long dimension);
 
     /**
      * Ends the current sequence structure. This call must close the scope opened by
-     * the corresponding {@link #beginSequence(NodeContext, int)} call.
+     * the corresponding {@link #beginSequence(NodeContext, long)} call.
      *
      * @param context the structural context originating from the source tree
      *                traversal.

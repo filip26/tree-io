@@ -63,7 +63,7 @@ public interface TreeCursor {
      *         undefined
      * @throws IllegalStateException if the current node is not a MAP or SEQUENCE
      */
-    default int dimension() {
+    default long dimension() {
         return -1;
     }
 }

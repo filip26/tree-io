@@ -189,7 +189,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     @Override
-    public void beginMap(NodeContext context, int dimension) {
+    public void beginMap(NodeContext context, long dimension) {
         try {
 
             if (dimension < 0) {
@@ -223,7 +223,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     @Override
-    public void beginSequence(NodeContext context, int dimension) {
+    public void beginSequence(NodeContext context, long dimension) {
         try {
 
             if (dimension < 0) {
@@ -423,31 +423,28 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
         if (bits <= 8) {
             if (number < 24L) {
-                os.write((byte) (type | number));
+                os.write(type | (int) number);
                 return;
             }
 
             os.write(type | ONE_BYTE);
-            os.write((byte) number);
+            os.write((int) number);
             return;
         }
+
         if (bits <= 16) {
             os.write(type | TWO_BYTES);
             writeUint16((int) number);
             return;
         }
+
         if (bits <= 32) {
             os.write(type | FOUR_BYTES);
             writeUint32((int) number);
             return;
         }
-        if (bits <= 64) {
-            os.write(type | EIGHT_BYTES);
-            writeUint64(number);
-            return;
-        }
 
-        // TODO
-        throw new IllegalStateException();
+        os.write(type | EIGHT_BYTES);
+        writeUint64(number);
     }
 }

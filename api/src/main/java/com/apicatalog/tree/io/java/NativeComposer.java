@@ -120,10 +120,10 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginMap(NodeContext context, int dimension) {
+    public void beginMap(NodeContext context, long dimension) {
         stack.push(
-                dimension != -1
-                        ? LinkedHashMap.<Object, Object>newLinkedHashMap(dimension)
+                dimension > 0 && dimension <= Integer.MAX_VALUE
+                        ? LinkedHashMap.<Object, Object>newLinkedHashMap((int) dimension)
                         : new LinkedHashMap<>());
     }
 
@@ -137,8 +137,8 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginSequence(NodeContext context, int dimension) {
-        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>());
+    public void beginSequence(NodeContext context, long dimension) {
+        stack.push(dimension > 0 && dimension <= Integer.MAX_VALUE ? new ArrayList<>((int) dimension) : new ArrayList<>());
     }
 
     @Override

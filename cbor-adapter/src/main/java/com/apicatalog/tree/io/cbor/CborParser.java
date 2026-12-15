@@ -96,7 +96,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     }
 
     @Override
-    public int dimension() {
+    public long dimension() {
         return structures.peek().dimension;
     }
 
@@ -195,8 +195,8 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             switch (majorType) {
             case MAP:
 
-                var mapSize = decoder.dimension(symbol);
-
+                var mapSize = decoder.longValue(symbol);
+              
                 if (maxArrayLength != -1 && (mapSize == -1 || mapSize > maxMapSize)) {
                     throw new IllegalStateException();
                 }
@@ -207,7 +207,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
             case ARRAY:
 
-                var arrayLength = decoder.dimension(symbol);
+                var arrayLength = decoder.longValue(symbol);
 
                 if (maxArrayLength != -1 && (arrayLength == -1 || arrayLength > maxArrayLength)) {
                     throw new IllegalStateException();
@@ -343,7 +343,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     return parseBigDecimal();
                 }
 
-                tags.add(decoder.tag(symbol));
+                tags.add(decoder.longValue(symbol));
 
                 return nextEvent();
 
@@ -439,15 +439,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return getLengthAsBigInteger(initialByte).abs().add(BigInteger.ONE).negate();
         }
 
-        int dimension(int initial) {
-            try {
-                return (int) getLength(initial); // TODO limit to int
-            } catch (CborException e) {
-                throw new IllegalArgumentException(e);
-            }
-        }
-
-        long tag(int initial) {
+        long longValue(int initial) {
             try {
                 return getLength(initial);
             } catch (CborException e) {
@@ -529,7 +521,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 twoByteValue |= (symbols[1] & 0xFF) << 0;
                 return twoByteValue;
             case FOUR_BYTES:
-                int fourByteValue = 0;
+                long fourByteValue = 0;
                 symbols = nextSymbols(4);
                 fourByteValue |= (symbols[0] & 0xFF) << 24;
                 fourByteValue |= (symbols[1] & 0xFF) << 16;
@@ -559,11 +551,11 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     private static class Structure {
         final NodeType type;
-        final int dimension;
+        final long dimension;
 
         long counter;
 
-        Structure(NodeType type, int dimension) {
+        Structure(NodeType type, long dimension) {
             this.type = type;
             this.dimension = dimension;
             this.counter = 0;

@@ -361,7 +361,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     @Override
-    public int dimension() {
+    public long dimension() {
         return currentNodeDimension;
     }
 
