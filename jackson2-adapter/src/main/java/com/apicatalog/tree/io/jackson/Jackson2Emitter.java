@@ -58,7 +58,7 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
      * </p>
      */
     @Override
-    public void beginMap(NodeContext context, int dimension) {
+    public void beginMap(NodeContext context, long dimension) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {
             throw new IllegalStateException();
         }
@@ -76,7 +76,7 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
      * </p>
      */
     @Override
-    public void beginSequence(NodeContext context, int dimension) {
+    public void beginSequence(NodeContext context, long dimension) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {
             throw new IllegalStateException();
         }

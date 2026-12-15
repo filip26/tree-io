@@ -20,6 +20,10 @@ import com.apicatalog.tree.io.TreeProcessor;
 import co.nstant.in.cbor.model.AdditionalInformation;
 import co.nstant.in.cbor.model.MajorType;
 
+/**
+ * Emits tree events as Concise Binary Object Representation (CBOR) data items
+ * to an underlying {@link OutputStream}.
+ */
 public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
 
     private enum Structure {
@@ -34,11 +38,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte TRUE = (byte) 0xF5;
     private static final byte FALSE = (byte) 0xF4;
 
-    private static final byte ONE_BYTE = (byte) AdditionalInformation.ONE_BYTE.getValue();
-    private static final byte TWO_BYTES = (byte) AdditionalInformation.TWO_BYTES.getValue();
-    private static final byte FOUR_BYTES = (byte) AdditionalInformation.FOUR_BYTES.getValue();
-    private static final byte EIGHT_BYTES = (byte) AdditionalInformation.EIGHT_BYTES.getValue();
-
     private static final byte UNICODE_STRING = (byte) (MajorType.UNICODE_STRING.getValue() << 5);
     private static final byte BYTE_STRING = (byte) (MajorType.BYTE_STRING.getValue() << 5);
     private static final byte UNSIGNED_INTEGER = (byte) (MajorType.UNSIGNED_INTEGER.getValue() << 5);
@@ -47,25 +46,34 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     private static final byte MAP = (byte) (MajorType.MAP.getValue() << 5);
     private static final byte ARRAY = (byte) (MajorType.ARRAY.getValue() << 5);
 
-    private static final BigInteger MINUS_ONE = BigInteger.ONE.negate();
-
-    private static final long MAX_UINT8 = BigInteger.ONE.shiftLeft(8).longValue();
-    private static final long MAX_UINT16 = BigInteger.ONE.shiftLeft(16).longValue();
-    private static final long MAX_UINT32 = BigInteger.ONE.shiftLeft(32).longValue();
-
     private final Deque<Structure> stack;
     private final OutputStream os;
 
+    /**
+     * Creates a new CBOR emitter writing to the specified output stream.
+     *
+     * @param os the target output stream for encoded CBOR bytes
+     */
     public CborEmitter(OutputStream os) {
         this.stack = new ArrayDeque<>();
         this.os = os;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Features features() {
         return CborAdapter.FEATURES;
     }
 
+    /**
+     * Writes a CBOR {@code null} item ({@code 0xF6}).
+     *
+     * @param context the node context for the emitted value
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void nullValue(NodeContext context) {
         try {
@@ -75,6 +83,15 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Writes a CBOR boolean item ({@code true} as {@code 0xF5}, {@code false} as
+     * {@code 0xF4}).
+     *
+     * @param context the node context for the emitted value
+     * @param value   the boolean value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void booleanValue(NodeContext context, boolean value) {
         try {
@@ -84,6 +101,14 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Writes a CBOR UTF-8 text string (major type 3).
+     *
+     * @param context the node context for the emitted value
+     * @param value   the string value to encode as UTF-8
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void stringValue(NodeContext context, String value) {
         try {
@@ -95,35 +120,15 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
-    @Override
-    public void numberValue(NodeContext context, Number value) {
-        switch (value) {
-        case Short s -> numericValue(context, (long) s);
-        case Integer i -> numericValue(context, (long) i);
-        case Long l -> numericValue(context, l);
-        case BigInteger bi -> numericValue(context, bi);
-
-        case Float f -> numericValue(context, f);
-        case Double d -> numericValue(context, d);
-        case BigDecimal bd -> numericValue(context, bd);
-
-        default -> throw new IllegalArgumentException(
-                """
-                Unsupported numeric type=%s, value=%s"
-                """.formatted(value.getClass(), value));
-        }
-    }
-
-    @Override
-    public void numericValue(NodeContext context, BigInteger value) {
-        if (value.signum() < 0) {
-            negativeInteger(context, value);
-            return;
-        }
-        // unsigned integer
-        unsignedInteger(context, value);
-    }
-
+    /**
+     * Writes a 64-bit signed integer as a CBOR unsigned integer (major type 0) if
+     * non-negative, or negative integer (major type 1) if negative.
+     *
+     * @param context the node context for the emitted value
+     * @param value   the integer value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void numericValue(NodeContext context, long value) {
         try {
@@ -138,42 +143,58 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
-    public void unsignedInteger(NodeContext context, BigInteger value) {
-        integralValue(context, false, value);
-    }
-
-    public void negativeInteger(NodeContext context, BigInteger value) {
-        integralValue(context, true, MINUS_ONE.subtract(value).abs());
-    }
-
+    /**
+     * Writes an arbitrary-precision integer as a CBOR integer or tagged bignum (tag
+     * 2 for non-negative bignums, tag 3 for negative bignums) when its bit length
+     * exceeds 64 bits.
+     *
+     * @param context the node context for the emitted value
+     * @param value   the big integer value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
-    public void numericValue(NodeContext context, BigDecimal value) {
+    public void numericValue(NodeContext context, BigInteger value) {
+        if (value.signum() < 0) {
+            // negative unsigned integer
+            bigInteger(context, true, value.negate().subtract(BigInteger.ONE));
+            return;
+        }
+        // unsigned integer
+        bigInteger(context, false, value);
+    }
 
+    /**
+     * Writes a value as an IEEE 754 half-precision (binary16) floating-point item.
+     *
+     * @param context the node context for the emitted value
+     * @param value   the floating-point value to convert to float16
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
+    public void float16Value(NodeContext context, float value) {
         try {
-            if (value.compareTo(BigDecimal.ZERO) == 0) {
-                writeFloat16(value.floatValue());
-                return;
-            }
 
-            os.write(CborAdapter.TAG_4);
-            beginSequence(context, 2);
-            numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
-            numericValue(NodeContext.ELEMENT, value.unscaledValue());
-            endSequence(context);
+            int bits = Short.toUnsignedInt(Float.floatToFloat16(value));
+            os.write(CborAdapter.IEEE_754_HALF_PRECISION_FLOAT);
+            os.write((bits >> 8) & 0xFF);
+            os.write(bits & 0xFF);
 
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
+    /**
+     * Writes a 32-bit single-precision (binary32) IEEE 754 floating-point item.
+     *
+     * @param context the node context for the emitted value
+     * @param value   the single-precision floating-point value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     public void numericValue(NodeContext context, float value) {
-
         try {
-            if (value == 0.0) {
-                writeFloat16(value);
-                return;
-            }
-
             int bits = Float.floatToRawIntBits(value);
             os.write(CborAdapter.IEEE_754_SINGLE_PRECISION_FLOAT);
             os.write((byte) ((bits >> 24) & 0xFF));
@@ -185,14 +206,17 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Writes a 64-bit double-precision (binary64) IEEE 754 floating-point item.
+     *
+     * @param context the node context for the emitted value
+     * @param value   the double-precision floating-point value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void numericValue(NodeContext context, double value) {
         try {
-            if (value == 0.0) {
-                writeFloat16((float) value);
-                return;
-            }
-
             long bits = Double.doubleToRawLongBits(value);
             os.write(CborAdapter.IEEE_754_DOUBLE_PRECISION_FLOAT);
             os.write((byte) ((bits >> 56) & 0xFF));
@@ -208,6 +232,37 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Writes a {@link BigDecimal} as a CBOR decimal fraction (tag 4) containing a
+     * two-element array of exponent ({@code -scale}) and mantissa
+     * ({@code unscaledValue}).
+     *
+     * @param context the node context for the emitted value
+     * @param value   the decimal value to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
+    @Override
+    public void numericValue(NodeContext context, BigDecimal value) {
+        try {
+            os.write(CborAdapter.TAG_4);
+            beginSequence(context, 2);
+            numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
+            numericValue(NodeContext.ELEMENT, value.unscaledValue());
+            endSequence(context);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Writes a CBOR byte string (major type 2).
+     *
+     * @param context the node context for the emitted value
+     * @param bytes   the raw bytes to emit
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
     public void binaryValue(NodeContext context, byte[] bytes) {
         try {
@@ -218,8 +273,19 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Begins a CBOR map (major type 5) with a definite entry count if
+     * {@code dimension} is non-negative, or an indefinite-length map if
+     * {@code dimension} is negative.
+     *
+     * @param context   the node context for the map
+     * @param dimension the number of key-value pairs, or negative for indefinite
+     *                  length
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
-    public void beginMap(NodeContext context, int dimension) {
+    public void beginMap(NodeContext context, long dimension) {
         try {
 
             if (dimension < 0) {
@@ -236,6 +302,15 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Ends the current CBOR map, writing a {@code BREAK} stop code ({@code 0xFF})
+     * if the map was started with an indefinite length.
+     *
+     * @param context the node context for the map
+     * @throws IllegalStateException if the top of the structure stack is not a map
+     * @throws UncheckedIOException  if an I/O error occurs while writing the break
+     *                               byte
+     */
     @Override
     public void endMap(NodeContext context) {
         if (stack.peek() == Structure.UNBOUNDED_MAP) {
@@ -252,8 +327,18 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         stack.pop();
     }
 
+    /**
+     * Begins a CBOR array (major type 4) with a definite item count if
+     * {@code dimension} is non-negative, or an indefinite-length array if
+     * {@code dimension} is negative.
+     *
+     * @param context   the node context for the sequence
+     * @param dimension the number of elements, or negative for indefinite length
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     @Override
-    public void beginSequence(NodeContext context, int dimension) {
+    public void beginSequence(NodeContext context, long dimension) {
         try {
 
             if (dimension < 0) {
@@ -270,10 +355,19 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Ends the current CBOR array, writing a {@code BREAK} stop code ({@code 0xFF})
+     * if the array was started with an indefinite length.
+     *
+     * @param context the node context for the sequence
+     * @throws IllegalStateException if the top of the structure stack is not a
+     *                               sequence
+     * @throws UncheckedIOException  if an I/O error occurs while writing the break
+     *                               byte
+     */
     @Override
     public void endSequence(NodeContext context) {
         if (stack.peek() == Structure.UNBOUNDED_SEQUENCE) {
-
             try {
                 os.write(BREAK);
             } catch (IOException e) {
@@ -286,7 +380,14 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         stack.pop();
     }
 
-    // emit a tag represented as unsigned long
+    /**
+     * Writes a CBOR semantic tag header (major type 6) preceding the tagged data
+     * item.
+     *
+     * @param tag the tag number represented as an unsigned long
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     public void tag(long tag) {
         try {
             writeMajorType(TAG, tag);
@@ -305,42 +406,12 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.flush();
     }
 
-    private void integralValue(NodeContext context, boolean isNegative, BigInteger value) {
+    private void bigInteger(NodeContext context, boolean isNegative, BigInteger value) {
+
         try {
-
-            var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
-
-            // uint8
-            if (value.bitLength() <= 8) {
-
-                if (value.intValue() < 24) {
-                    os.write(type | value.intValue());
-                    return;
-                }
-
-                os.write(type | ONE_BYTE);
-                os.write(value.intValue());
-                return;
-            }
-
-            // uint16
-            if (value.bitLength() <= 16) {
-                os.write(type | TWO_BYTES);
-                writeUint16(value.intValue());
-                return;
-            }
-
-            // uint32
-            if (value.bitLength() <= 32) {
-                os.write(type | FOUR_BYTES);
-                writeUint32(value.intValue());
-                return;
-            }
-
-            // uint64
             if (value.bitLength() <= 64) {
-                os.write(type | EIGHT_BYTES);
-                writeUint64(value);
+                var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
+                writeMajorType(type, value.longValue());
                 return;
             }
 
@@ -358,73 +429,58 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    private void writeMajorType(int type, long number) throws IOException {
+
+        var bits = Long.SIZE - Long.numberOfLeadingZeros(number);
+
+        if (bits <= 8) {
+            if (number < 24L) {
+                os.write(type | (int) number);
+                return;
+            }
+
+            os.write(type | AdditionalInformation.ONE_BYTE.getValue());
+            os.write((int) number);
+            return;
+        }
+
+        if (bits <= 16) {
+            os.write(type | AdditionalInformation.TWO_BYTES.getValue());
+            writeUint16((int) number);
+            return;
+        }
+
+        if (bits <= 32) {
+            os.write(type | AdditionalInformation.FOUR_BYTES.getValue());
+            writeUint32((int) number);
+            return;
+        }
+
+        os.write(type | AdditionalInformation.EIGHT_BYTES.getValue());
+        writeUint64(number);
+    }
+
     private void writeUint16(int uint16) throws IOException {
         os.write((uint16 >>> 8) & 0xFF);
         os.write(uint16 & 0xFF);
     }
 
-    private void writeUint32(long uint32) throws IOException {
+    private void writeUint32(int uint32) throws IOException {
         os.write((int) ((uint32 >>> 24) & 0xFF));
         os.write((int) ((uint32 >>> 16) & 0xFF));
         os.write((int) ((uint32 >>> 8) & 0xFF));
         os.write((int) (uint32 & 0xFF));
     }
 
-    private void writeUint64(BigInteger value) throws IOException {
-        byte[] bytes = value.toByteArray();
-        // BigInteger.toByteArray() uses big-endian two's complement and may include a
-        // leading 0x00 sign byte
-        // or fewer than 8 bytes for values < 2^56.
-
-        int index = Math.max(0, bytes.length - 8);
-
-        for (int i = bytes.length - index; i < 8; i++) {
-            os.write(0);
-        }
-
-        os.write(bytes, index, bytes.length - index);
-    }
-
-    private void writeFloat16(float value) throws IOException {
-        int bits = fromFloat(value);
-        os.write((byte) ((7 << 5) | 25));
-        os.write((byte) ((bits >> 8) & 0xFF));
-        os.write((byte) ((bits >> 0) & 0xFF));
-    }
-
-    /**
-     * @param fval the float value
-     * @return all higher 16 bits as 0 for all results
-     * @see <a href="http://stackoverflow.com/a/6162687">Stack Overflow</a>
-     */
-    private static int fromFloat(float fval) {
-        int fbits = Float.floatToIntBits(fval);
-        int sign = fbits >>> 16 & 0x8000; // sign only
-        int val = 0x1000 + fbits & 0x7fffffff; // rounded value
-
-        if (val >= 0x47800000) // might be or become NaN/Inf
-        { // avoid Inf due to rounding
-            if ((fbits & 0x7fffffff) >= 0x47800000) { // is or must become
-                                                      // NaN/Inf
-                if (val < 0x7f800000) {// was value but too large
-                    return sign | 0x7c00; // make it +/-Inf
-                }
-                return sign | 0x7c00 | // remains +/-Inf or NaN
-                        (fbits & 0x007fffff) >>> 13; // keep NaN (and
-                                                     // Inf) bits
-            }
-            return sign | 0x7bff; // unrounded not quite Inf
-        }
-        if (val >= 0x38800000) { // remains normalized value
-            return sign | val - 0x38000000 >>> 13; // exp - 127 + 15
-        }
-        if (val < 0x33000000) { // too small for subnormal
-            return sign; // becomes +/-0
-        }
-        val = (fbits & 0x7fffffff) >>> 23; // tmp exp for subnormal calc
-        return sign | ((fbits & 0x7fffff | 0x800000) // add subnormal bit
-                + (0x800000 >>> val - 102) // round depending on cut off
-                >>> 126 - val); // div by 2^(1-(exp-127+15)) and >> 13 | exp=0
+    private void writeUint64(long uint64) throws IOException {
+        os.write((int) ((uint64 >>> 56) & 0xFF));
+        os.write((int) ((uint64 >>> 48) & 0xFF));
+        os.write((int) ((uint64 >>> 40) & 0xFF));
+        os.write((int) ((uint64 >>> 32) & 0xFF));
+        os.write((int) ((uint64 >>> 24) & 0xFF));
+        os.write((int) ((uint64 >>> 16) & 0xFF));
+        os.write((int) ((uint64 >>> 8) & 0xFF));
+        os.write((int) (uint64 & 0xFF));
     }
 
     private static byte[] unsignedMagnitude(BigInteger value) {
@@ -435,31 +491,5 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
 
         return bytes;
-    }
-
-    private void writeMajorType(int type, long length) throws IOException {
-
-        if (length < 24L) {
-            os.write((byte) (type | length));
-            return;
-        }
-        if (length < MAX_UINT8) {
-            os.write(type | ONE_BYTE);
-            os.write((byte) length);
-            return;
-        }
-        if (length < MAX_UINT16) {
-            os.write(type | TWO_BYTES);
-            writeUint16((int) length);
-            return;
-        }
-        if (length < MAX_UINT32) {
-            os.write(type | FOUR_BYTES);
-            writeUint32(length);
-            return;
-        }
-
-        os.write(type | EIGHT_BYTES);
-        writeUint64(BigInteger.valueOf(length));
     }
 }

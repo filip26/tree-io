@@ -27,6 +27,10 @@ import co.nstant.in.cbor.model.MajorType;
 import co.nstant.in.cbor.model.SimpleValueType;
 import co.nstant.in.cbor.model.SpecialType;
 
+/**
+ * Pull-based parser that reads Concise Binary Object Representation (CBOR) data
+ * from an {@link InputStream} and exposes it as a stream of tree events.
+ */
 public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
     private final InputStream is;
@@ -44,11 +48,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
     private int maxArrayLength;
     private int maxNestedTags;
 
+    /**
+     * Creates a new CBOR parser for the specified input stream with no size or
+     * nesting limits.
+     *
+     * @param stream the input stream containing CBOR-encoded data
+     */
     public CborParser(InputStream stream) {
-        this(stream, new ArrayDeque<>());
-    }
-
-    public CborParser(InputStream stream, Deque<NodeType> nodes) {
         this.is = stream;
         this.structures = new ArrayDeque<>();
 
@@ -62,83 +68,164 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         this.maxNestedTags = -1;
     }
 
-    public static CborParser newParser(InputStream is) {
-        return new CborParser(is);
-    }
-
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Number numberValue() {
         return (Number) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String stringValue() {
         return (String) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public byte[] binaryValue() {
         return (byte[]) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public NodeType nodeType() {
         return nodeType;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public NodeContext context() {
         return nodeContext;
     }
 
+    /**
+     * Returns the number of elements or entries processed so far in the current
+     * enclosing structure.
+     *
+     * @return the element or entry counter for the active structure
+     */
     public long counter() {
         return structures.peek().counter;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public int dimension() {
+    public long dimension() {
         return structures.peek().dimension;
     }
 
+    /**
+     * Closes the underlying {@link InputStream}.
+     *
+     * @throws IOException if an I/O error occurs while closing the stream
+     */
     @Override
     public void close() throws IOException {
         is.close();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Features features() {
         return CborAdapter.FEATURES;
     }
 
+    /**
+     * Returns an unmodifiable snapshot of the semantic tags attached to the current
+     * data item.
+     *
+     * @return an immutable list of CBOR tag numbers
+     */
     public List<Long> tags() {
         return List.copyOf(tags);
     }
 
+    /**
+     * Clears any configured map size limit so indefinite or arbitrary-sized maps
+     * are allowed.
+     *
+     * @param enable flag indicating map size allowance
+     * @return this parser instance
+     */
     public CborParser enableInfiniteMaps(boolean enable) {
         this.maxMapSize = -1;
         return this;
     }
 
+    /**
+     * Clears any configured array length limit so indefinite or arbitrary-length
+     * arrays are allowed.
+     *
+     * @param enable flag indicating array length allowance
+     * @return this parser instance
+     */
     public CborParser enableInfiniteArrays(boolean enable) {
         this.maxArrayLength = -1;
         return this;
     }
 
+    /**
+     * Sets the maximum allowed entry count for CBOR maps, or {@code -1} for no
+     * limit.
+     *
+     * @param limit the maximum map size, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxMapSize(int limit) {
         this.maxMapSize = limit;
         return this;
     }
 
+    /**
+     * Sets the maximum allowed element count for CBOR arrays, or {@code -1} for no
+     * limit.
+     *
+     * @param limit the maximum array length, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxArrayLength(int limit) {
         this.maxArrayLength = limit;
         return this;
     }
 
+    /**
+     * Sets the maximum number of nested CBOR tags allowed on a single item, or
+     * {@code -1} for no limit.
+     *
+     * @param limit the maximum nested tag count, or {@code -1} to disable the limit
+     * @return this parser instance
+     */
     public CborParser maxNestedTags(int limit) {
         this.maxNestedTags = limit;
         return this;
     }
 
+    /**
+     * Advances to and returns the next {@link Event} from the CBOR stream, or
+     * {@code null} when the root stream ends.
+     *
+     * @return the next tree event, or {@code null} at end of stream
+     * @throws UncheckedIOException     if an I/O error occurs while reading from
+     *                                  the stream
+     * @throws IllegalArgumentException if malformed or unsupported CBOR data is
+     *                                  encountered
+     * @throws IllegalStateException    if a configured size or tag limit is
+     *                                  exceeded
+     */
     @Override
     public Event next() {
 
@@ -150,7 +237,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return nextEvent();
     }
 
-    public Event nextEvent() {
+    private Event nextEvent() {
 
         // Fire end events for map and sequence when completed
         if (structures.peek().isFinite() && structures.peek().isComplete()) {
@@ -195,7 +282,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             switch (majorType) {
             case MAP:
 
-                var mapSize = decoder.dimension(symbol);
+                var mapSize = decoder.longValue(symbol);
 
                 if (maxArrayLength != -1 && (mapSize == -1 || mapSize > maxMapSize)) {
                     throw new IllegalStateException();
@@ -207,7 +294,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
             case ARRAY:
 
-                var arrayLength = decoder.dimension(symbol);
+                var arrayLength = decoder.longValue(symbol);
 
                 if (maxArrayLength != -1 && (arrayLength == -1 || arrayLength > maxArrayLength)) {
                     throw new IllegalStateException();
@@ -230,13 +317,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                 return Event.SCALAR;
 
             case UNSIGNED_INTEGER:
-                scalar = decoder.unsignedIntegerValue(symbol);
+                scalar = decoder.numberValue(symbol, false);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
 
             case NEGATIVE_INTEGER:
-                scalar = decoder.negativeIntegerValue(symbol);
+                scalar = decoder.numberValue(symbol, true);
                 nodeType = NodeType.NUMBER;
                 structures.peek().plusOne();
                 return Event.SCALAR;
@@ -294,19 +381,19 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                 case IEEE_754_HALF_PRECISION_FLOAT:
                     nodeType = NodeType.NUMBER;
-                    scalar = decoder.float16Value(symbol);
+                    scalar = decoder.float16Value();
                     structures.peek().plusOne();
                     return Event.SCALAR;
 
                 case IEEE_754_SINGLE_PRECISION_FLOAT:
                     nodeType = NodeType.NUMBER;
-                    scalar = decoder.float32Value(symbol);
+                    scalar = decoder.float32Value();
                     structures.peek().plusOne();
                     return Event.SCALAR;
 
                 case IEEE_754_DOUBLE_PRECISION_FLOAT:
                     nodeType = NodeType.NUMBER;
-                    scalar = decoder.doubleValue(symbol);
+                    scalar = decoder.doubleValue();
                     structures.peek().plusOne();
                     return Event.SCALAR;
 
@@ -333,8 +420,8 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
 
                     nodeType = NodeType.NUMBER;
                     scalar = symbol == CborAdapter.TAG_2
-                            ? new BigInteger((byte[]) scalar)
-                            : new BigInteger((byte[]) scalar).add(BigInteger.ONE).negate();
+                            ? new BigInteger(1, (byte[]) scalar)
+                            : new BigInteger(1, (byte[]) scalar).add(BigInteger.ONE).negate();
 
                     return Event.SCALAR;
                 }
@@ -343,7 +430,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                     return parseBigDecimal();
                 }
 
-                tags.add(decoder.tag(symbol));
+                tags.add(decoder.longValue(symbol));
 
                 return nextEvent();
 
@@ -373,19 +460,17 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
         var mantisa = scalar;
 
-        if (exponent instanceof Number e && mantisa instanceof Number m) {
-            scalar = toBigDecimal(e, m);
-
-        } else {
-            throw new IllegalStateException();
-        }
-
         if (nextEvent() != Event.END_SEQUENCE && dimension() != 2) {
             throw new IllegalArgumentException();
         }
 
-        nodeType = NodeType.NUMBER;
-        return Event.SCALAR;
+        if (exponent instanceof Number e && mantisa instanceof Number m) {
+            scalar = toBigDecimal(e, m);
+            nodeType = NodeType.NUMBER;
+            return Event.SCALAR;
+        }
+
+        throw new IllegalArgumentException();
     }
 
     private static BigDecimal toBigDecimal(Number exponent, Number mantisa) {
@@ -431,23 +516,7 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return byteStringDecoder.decode(symbol).getBytes();
         }
 
-        Number unsignedIntegerValue(int initialByte) throws CborException {
-            return getLengthAsBigInteger(initialByte).abs();
-        }
-
-        Number negativeIntegerValue(int initialByte) throws CborException {
-            return getLengthAsBigInteger(initialByte).abs().add(BigInteger.ONE).negate();
-        }
-
-        int dimension(int initial) {
-            try {
-                return (int) getLength(initial); // TODO limit to int
-            } catch (CborException e) {
-                throw new IllegalArgumentException(e);
-            }
-        }
-
-        long tag(int initial) {
+        long longValue(int initial) {
             try {
                 return getLength(initial);
             } catch (CborException e) {
@@ -455,54 +524,31 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             }
         }
 
-        float float32Value(int initialByte) throws CborException {
-            int bits = 0;
-            byte[] symbols = nextSymbols(4);
-            bits |= symbols[0] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[1] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[2] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[3] & 0xFF;
+        float float32Value() throws CborException {
+            byte[] s = nextSymbols(4);
+            int bits = ((s[0] & 0xFF) << 24)
+                    | ((s[1] & 0xFF) << 16)
+                    | ((s[2] & 0xFF) << 8)
+                    | (s[3] & 0xFF);
             return Float.intBitsToFloat(bits);
         }
 
-        float float16Value(int initialByte) throws CborException {
+        float float16Value() throws CborException {
             byte[] symbols = nextSymbols(2);
-            int bits = (symbols[0] & 0xFF) << 8 | (symbols[1] & 0xFF);
-
-            int s = (bits & 0x8000) >> 15;
-            int e = (bits & 0x7C00) >> 10;
-            int f = bits & 0x03FF;
-
-            if (e == 0) {
-                return (float) ((s != 0 ? -1 : 1) * Math.pow(2, -14) * (f / Math.pow(2, 10)));
-            } else if (e == 0x1F) {
-                return f != 0 ? Float.NaN : (s != 0 ? -1 : 1) * Float.POSITIVE_INFINITY;
-            }
-
-            return (float) ((s != 0 ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / Math.pow(2, 10)));
+            short bits = (short) (((symbols[0] & 0xFF) << 8) | (symbols[1] & 0xFF));
+            return Float.float16ToFloat(bits);
         }
 
-        double doubleValue(int initialByte) throws CborException {
-            long bits = 0;
-            byte[] symbols = nextSymbols(8);
-            bits |= symbols[0] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[1] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[2] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[3] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[4] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[5] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[6] & 0xFF;
-            bits <<= 8;
-            bits |= symbols[7] & 0xFF;
+        double doubleValue() throws CborException {
+            byte[] s = nextSymbols(8);
+            long bits = ((s[0] & 0xFFL) << 56)
+                    | ((s[1] & 0xFFL) << 48)
+                    | ((s[2] & 0xFFL) << 40)
+                    | ((s[3] & 0xFFL) << 32)
+                    | ((s[4] & 0xFFL) << 24)
+                    | ((s[5] & 0xFFL) << 16)
+                    | ((s[6] & 0xFFL) << 8)
+                    | (s[7] & 0xFFL);
             return Double.longBitsToDouble(bits);
         }
 
@@ -516,54 +562,92 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             return super.nextSymbol();
         }
 
-        Number getNumber(int initialByte) throws CborException {
-            switch (AdditionalInformation.ofByte(initialByte)) {
-            case DIRECT:
-                return initialByte & 31;
-            case ONE_BYTE:
-                return nextSymbol();
-            case TWO_BYTES:
-                int twoByteValue = 0;
-                byte[] symbols = nextSymbols(2);
-                twoByteValue |= (symbols[0] & 0xFF) << 8;
-                twoByteValue |= (symbols[1] & 0xFF) << 0;
-                return twoByteValue;
-            case FOUR_BYTES:
-                int fourByteValue = 0;
-                symbols = nextSymbols(4);
-                fourByteValue |= (symbols[0] & 0xFF) << 24;
-                fourByteValue |= (symbols[1] & 0xFF) << 16;
-                fourByteValue |= (symbols[2] & 0xFF) << 8;
-                fourByteValue |= (symbols[3] & 0xFF) << 0;
-                return fourByteValue;
-            case EIGHT_BYTES:
-                long eightByteValue = 0;
-                symbols = nextSymbols(8);
-                eightByteValue |= (long) (symbols[0] & 0xFF) << 56;
-                eightByteValue |= (long) (symbols[1] & 0xFF) << 48;
-                eightByteValue |= (long) (symbols[2] & 0xFF) << 40;
-                eightByteValue |= (long) (symbols[3] & 0xFF) << 32;
-                eightByteValue |= (long) (symbols[4] & 0xFF) << 24;
-                eightByteValue |= (long) (symbols[5] & 0xFF) << 16;
-                eightByteValue |= (long) (symbols[6] & 0xFF) << 8;
-                eightByteValue |= (long) (symbols[7] & 0xFF) << 0;
-                return eightByteValue;
+        Number numberValue(int initialByte, boolean isNegative) throws CborException {
+            return switch (AdditionalInformation.ofByte(initialByte)) {
 
-            case INDEFINITE:
-            case RESERVED:
-            default:
-                throw new CborException("Reserved additional information");
+            case DIRECT -> {
+                int uint4 = initialByte & 0x1F;
+                yield isNegative ? -uint4 - 1 : uint4;
             }
+
+            case ONE_BYTE -> {
+                int uint8 = nextSymbol() & 0xFF;
+                yield isNegative ? -uint8 - 1 : uint8;
+            }
+
+            case TWO_BYTES -> {
+                byte[] symbols = nextSymbols(2);
+
+                int uint16 = ((symbols[0] & 0xFF) << 8)
+                        | (symbols[1] & 0xFF);
+
+                yield isNegative ? -uint16 - 1 : uint16;
+            }
+
+            case FOUR_BYTES -> {
+                byte[] symbols = nextSymbols(4);
+
+                long uint32 = ((symbols[0] & 0xFFL) << 24)
+                        | ((symbols[1] & 0xFFL) << 16)
+                        | ((symbols[2] & 0xFFL) << 8)
+                        | (symbols[3] & 0xFFL);
+
+                if (uint32 == 0) {
+                    yield isNegative ? -1 : 0;
+                }
+
+                if (isNegative) {
+                    uint32 = -uint32 - 1;
+
+                    if (uint32 >= Integer.MIN_VALUE) {
+                        yield (int) uint32;
+                    }
+
+                } else if (uint32 <= Integer.MAX_VALUE) {
+                    yield (int) uint32;
+                }
+
+                yield uint32;
+            }
+
+            case EIGHT_BYTES -> {
+                byte[] symbols = nextSymbols(8);
+
+                long uint64 = ((symbols[0] & 0xFFL) << 56)
+                        | ((symbols[1] & 0xFFL) << 48)
+                        | ((symbols[2] & 0xFFL) << 40)
+                        | ((symbols[3] & 0xFFL) << 32)
+                        | ((symbols[4] & 0xFFL) << 24)
+                        | ((symbols[5] & 0xFFL) << 16)
+                        | ((symbols[6] & 0xFFL) << 8)
+                        | (symbols[7] & 0xFFL);
+
+                if (uint64 == 0) {
+                    yield isNegative ? -1 : 0;
+                }
+
+                if (uint64 > 0) {
+                    yield isNegative ? -uint64 - 1 : uint64;
+                }
+
+                var bigInteger = new BigInteger(Long.toUnsignedString(uint64));
+                yield isNegative ? bigInteger.negate().subtract(BigInteger.ONE) : bigInteger;
+            }
+
+            case INDEFINITE -> throw new CborException("Reserved additional information");
+            default -> throw new CborException("Reserved additional information");
+
+            };
         }
     }
 
     private static class Structure {
         final NodeType type;
-        final int dimension;
+        final long dimension;
 
         long counter;
 
-        Structure(NodeType type, int dimension) {
+        Structure(NodeType type, long dimension) {
             this.type = type;
             this.dimension = dimension;
             this.counter = 0;

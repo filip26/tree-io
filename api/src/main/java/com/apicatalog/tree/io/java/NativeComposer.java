@@ -48,6 +48,18 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @SuppressWarnings("unchecked")
+    @Override
+    public T compose() {
+        if (stack.size() > 1) {
+            throw new IllegalStateException();
+        }
+        if (stack.isEmpty()) {
+            return null;
+        }
+        return (T) stack.peek();
+    }
+
+    @SuppressWarnings("unchecked")
     public void nullValue(NodeContext context) {
         // root
         if (stack.isEmpty()) {
@@ -71,18 +83,6 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    @Override
-    public T compose() {
-        if (stack.size() > 1) {
-            throw new IllegalStateException();
-        }
-        if (stack.isEmpty()) {
-            return null;
-        }
-        return (T) stack.peek();
-    }
-
     @Override
     public void booleanValue(NodeContext context, boolean value) {
         stack.push(value);
@@ -100,7 +100,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
         stack.push(value);
         next(context);
     }
-    
+
     @Override
     public void numericValue(NodeContext context, BigInteger value) {
         stack.push(value);
@@ -120,10 +120,10 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginMap(NodeContext context, int dimension) {
+    public void beginMap(NodeContext context, long dimension) {
         stack.push(
-                dimension != -1
-                        ? LinkedHashMap.<Object, Object>newLinkedHashMap(dimension)
+                dimension > 0 && dimension <= Integer.MAX_VALUE
+                        ? LinkedHashMap.<Object, Object>newLinkedHashMap((int) dimension)
                         : new LinkedHashMap<>());
     }
 
@@ -137,8 +137,8 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
-    public void beginSequence(NodeContext context, int dimension) {
-        stack.push(dimension != -1 ? new ArrayList<>(dimension) : new ArrayList<>());
+    public void beginSequence(NodeContext context, long dimension) {
+        stack.push(dimension > 0 && dimension <= Integer.MAX_VALUE ? new ArrayList<>((int) dimension) : new ArrayList<>());
     }
 
     @Override
@@ -147,7 +147,7 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
             next(context);
             return;
         }
-        throw new IllegalStateException("Unexpected map end event, procesing=" + stack.peek());
+        throw new IllegalStateException("Unexpected sequence end event, procesing=" + stack.peek());
     }
 
     @SuppressWarnings("unchecked")
