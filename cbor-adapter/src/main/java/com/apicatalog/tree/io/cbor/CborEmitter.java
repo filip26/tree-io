@@ -49,10 +49,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
 
     private static final BigInteger MINUS_ONE = BigInteger.ONE.negate();
 
-    private static final long MAX_UINT8 = BigInteger.ONE.shiftLeft(8).longValue();
-    private static final long MAX_UINT16 = BigInteger.ONE.shiftLeft(16).longValue();
-    private static final long MAX_UINT32 = BigInteger.ONE.shiftLeft(32).longValue();
-
     private final Deque<Structure> stack;
     private final OutputStream os;
 
@@ -96,35 +92,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     }
 
     @Override
-    public void numberValue(NodeContext context, Number value) {
-        switch (value) {
-        case Short s -> numericValue(context, (long) s);
-        case Integer i -> numericValue(context, (long) i);
-        case Long l -> numericValue(context, l);
-        case BigInteger bi -> numericValue(context, bi);
-
-        case Float f -> numericValue(context, f);
-        case Double d -> numericValue(context, d);
-        case BigDecimal bd -> numericValue(context, bd);
-
-        default -> throw new IllegalArgumentException(
-                """
-                Unsupported numeric type=%s, value=%s"
-                """.formatted(value.getClass(), value));
-        }
-    }
-
-    @Override
-    public void numericValue(NodeContext context, BigInteger value) {
-        if (value.signum() < 0) {
-            negativeInteger(context, value);
-            return;
-        }
-        // unsigned integer
-        unsignedInteger(context, value);
-    }
-
-    @Override
     public void numericValue(NodeContext context, long value) {
         try {
             if (value < 0) {
@@ -138,32 +105,15 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
-    public void unsignedInteger(NodeContext context, BigInteger value) {
-        integralValue(context, false, value);
-    }
-
-    public void negativeInteger(NodeContext context, BigInteger value) {
-        integralValue(context, true, MINUS_ONE.subtract(value).abs());
-    }
-
     @Override
-    public void numericValue(NodeContext context, BigDecimal value) {
-
-        try {
-            if (value.compareTo(BigDecimal.ZERO) == 0) {
-                writeFloat16(value.floatValue());
-                return;
-            }
-
-            os.write(CborAdapter.TAG_4);
-            beginSequence(context, 2);
-            numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
-            numericValue(NodeContext.ELEMENT, value.unscaledValue());
-            endSequence(context);
-
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    public void numericValue(NodeContext context, BigInteger value) {
+        if (value.signum() < 0) {
+            // negative unsigned integer
+            bigInteger(context, true, MINUS_ONE.subtract(value).abs());
+            return;
         }
+        // unsigned integer
+        bigInteger(context, false, value);
     }
 
     public void numericValue(NodeContext context, float value) {
@@ -203,6 +153,26 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
             os.write((byte) ((bits >> 16) & 0xFF));
             os.write((byte) ((bits >> 8) & 0xFF));
             os.write((byte) ((bits >> 0) & 0xFF));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void numericValue(NodeContext context, BigDecimal value) {
+
+        try {
+            if (value.compareTo(BigDecimal.ZERO) == 0) {
+                writeFloat16(value.floatValue());
+                return;
+            }
+
+            os.write(CborAdapter.TAG_4);
+            beginSequence(context, 2);
+            numericValue(NodeContext.FIRST_ELEMENT, -value.scale());
+            numericValue(NodeContext.ELEMENT, value.unscaledValue());
+            endSequence(context);
+
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -273,7 +243,6 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
     @Override
     public void endSequence(NodeContext context) {
         if (stack.peek() == Structure.UNBOUNDED_SEQUENCE) {
-
             try {
                 os.write(BREAK);
             } catch (IOException e) {
@@ -305,7 +274,7 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.flush();
     }
 
-    private void integralValue(NodeContext context, boolean isNegative, BigInteger value) {
+    private void bigInteger(NodeContext context, boolean isNegative, BigInteger value) {
         try {
 
             var type = isNegative ? NEGATIVE_INTEGER : UNSIGNED_INTEGER;
@@ -363,11 +332,22 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.write(uint16 & 0xFF);
     }
 
-    private void writeUint32(long uint32) throws IOException {
+    private void writeUint32(int uint32) throws IOException {
         os.write((int) ((uint32 >>> 24) & 0xFF));
         os.write((int) ((uint32 >>> 16) & 0xFF));
         os.write((int) ((uint32 >>> 8) & 0xFF));
         os.write((int) (uint32 & 0xFF));
+    }
+
+    private void writeUint64(long uint64) throws IOException {
+        os.write((int) ((uint64 >>> 56) & 0xFF));
+        os.write((int) ((uint64 >>> 48) & 0xFF));
+        os.write((int) ((uint64 >>> 40) & 0xFF));
+        os.write((int) ((uint64 >>> 32) & 0xFF));
+        os.write((int) ((uint64 >>> 24) & 0xFF));
+        os.write((int) ((uint64 >>> 16) & 0xFF));
+        os.write((int) ((uint64 >>> 8) & 0xFF));
+        os.write((int) (uint64 & 0xFF));
     }
 
     private void writeUint64(BigInteger value) throws IOException {
@@ -437,29 +417,37 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         return bytes;
     }
 
-    private void writeMajorType(int type, long length) throws IOException {
+    private void writeMajorType(int type, long number) throws IOException {
 
-        if (length < 24L) {
-            os.write((byte) (type | length));
-            return;
-        }
-        if (length < MAX_UINT8) {
+        var bits = Long.SIZE - Long.numberOfLeadingZeros(number);
+
+        if (bits <= 8) {
+            if (number < 24L) {
+                os.write((byte) (type | number));
+                return;
+            }
+
             os.write(type | ONE_BYTE);
-            os.write((byte) length);
+            os.write((byte) number);
             return;
         }
-        if (length < MAX_UINT16) {
+        if (bits <= 16) {
             os.write(type | TWO_BYTES);
-            writeUint16((int) length);
+            writeUint16((int) number);
             return;
         }
-        if (length < MAX_UINT32) {
+        if (bits <= 32) {
             os.write(type | FOUR_BYTES);
-            writeUint32(length);
+            writeUint32((int) number);
+            return;
+        }
+        if (bits <= 64) {
+            os.write(type | EIGHT_BYTES);
+            writeUint64(number);
             return;
         }
 
-        os.write(type | EIGHT_BYTES);
-        writeUint64(BigInteger.valueOf(length));
+        // TODO
+        throw new IllegalStateException();
     }
 }

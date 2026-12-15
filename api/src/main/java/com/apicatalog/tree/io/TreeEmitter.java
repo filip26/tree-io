@@ -125,12 +125,12 @@ public interface TreeEmitter {
      */
     default void numberValue(NodeContext context, Number value) {
         switch (value) {
-        case Short s -> numericValue(context, (long) s);
-        case Integer i -> numericValue(context, (long) i);
+        case Short s -> numericValue(context, s);
+        case Integer i -> numericValue(context, i);
         case Long l -> numericValue(context, l);
         case BigInteger bi -> numericValue(context, bi);
 
-        case Float f -> numericValue(context, (double) f);
+        case Float f -> numericValue(context, f);
         case Double d -> numericValue(context, d);
         case BigDecimal bd -> numericValue(context, bd);
 
@@ -139,6 +139,32 @@ public interface TreeEmitter {
                 Unsupported numeric type=%s, value=%s"
                 """.formatted(value.getClass(), value));
         }
+    }
+
+    /**
+     * Adds an integer value, signed 32-bit.
+     *
+     * @param context the structural context originating from the source tree
+     *                traversal.
+     * @param value   the int value to add.
+     * @throws UncheckedIOException  if an I/O error occurs during serialization.
+     * @throws IllegalStateException
+     */
+    default void numericValue(NodeContext context, int value) {
+        numericValue(context, BigInteger.valueOf(value));
+    }
+
+    /**
+     * Adds a long integer value, signed 64-bit.
+     *
+     * @param context the structural context originating from the source tree
+     *                traversal.
+     * @param value   the long value to add.
+     * @throws UncheckedIOException  if an I/O error occurs during serialization.
+     * @throws IllegalStateException
+     */
+    default void numericValue(NodeContext context, long value) {
+        numericValue(context, BigInteger.valueOf(value));
     }
 
     /**
@@ -153,20 +179,21 @@ public interface TreeEmitter {
     void numericValue(NodeContext context, BigInteger value);
 
     /**
-     * Adds a long integer value.
+     * Adds single-precision, 32-bit, floating-point value to the specified context.
      *
      * @param context the structural context originating from the source tree
      *                traversal.
-     * @param value   the long value to add.
+     * @param value   the float value to add.
      * @throws UncheckedIOException  if an I/O error occurs during serialization.
      * @throws IllegalStateException
      */
-    default void numericValue(NodeContext context, long value) {
-        numericValue(context, BigInteger.valueOf(value));
+    default void numericValue(NodeContext context, float value) {
+        numericValue(context, BigDecimal.valueOf(value));
     }
 
     /**
-     * Adds a double-precision floating-point value to the specified context.
+     * Adds a double-precision, 64-bit, floating-point value to the specified
+     * context.
      *
      * @param context the structural context originating from the source tree
      *                traversal.

@@ -50,7 +50,4 @@ public interface TreeTraverser<T> extends TreeCursor, Iterator<Event> {
     void reset(T tree);
 
     void comparator(Comparator<Entry<?, ?>> entryComparator);
-
-    // TODO skipMap, skipSequence, skipEntryValue
-
 }
