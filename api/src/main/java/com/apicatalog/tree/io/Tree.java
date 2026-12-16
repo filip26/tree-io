@@ -217,8 +217,8 @@ public final class Tree {
                 || a instanceof Map && b instanceof Map
                 || a instanceof Object[] && b instanceof Object[]) {
             return identical(
-                    new NativeTraverser(a).maxVisited(limit),
-                    new NativeTraverser(b).maxVisited(limit),
+                    new NativeTraverser(a).maxVisited(limit).orderKeysLexically(),
+                    new NativeTraverser(b).maxVisited(limit).orderKeysLexically(),
                     (aa, bb) -> {
 
                         if (aa.nodeType() != bb.nodeType()) {

@@ -2,7 +2,9 @@ package com.apicatalog.tree.io.java;
 
 import java.lang.reflect.Array;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.Iterator;
@@ -203,7 +205,9 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             stack.push(map);
 
             if (entryComparator != null) {
-                stack.push(map.entrySet().stream().sorted(entryComparator).iterator());
+                var sorted = new ArrayList<Entry<?, ?>>(map.entrySet());
+                Collections.sort(sorted, entryComparator);
+                stack.push(sorted.iterator());
 
             } else {
                 stack.push(map.entrySet().iterator());
@@ -368,6 +372,15 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     @Override
     public void comparator(Comparator<Entry<?, ?>> entryComparator) {
         this.entryComparator = entryComparator;
+    }
+
+    public NativeTraverser orderKeysLexically() {
+        this.entryComparator = NativeTraverser::compareKeysAsString;
+        return this;
+    }
+
+    public static int compareKeysAsString(Entry<?, ?> a, Entry<?, ?> b) {
+        return a.getKey().toString().compareTo(b.getKey().toString());
     }
 
     private static class PrimitiveArrayIternator implements Iterator<Object> {
