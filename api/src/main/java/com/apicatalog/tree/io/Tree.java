@@ -110,7 +110,7 @@ public final class Tree {
      * @param scalarEquals the strategy to compare scalar values
      * @return true if both trees are identical in structure and content
      */
-    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, TreeCursor.Equality scalarEquals) {
+    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, BiPredicate<TreeCursor, TreeCursor> scalarEquals) {
 
         while (tree1.hasNext() && tree2.hasNext()) {
 
@@ -119,8 +119,8 @@ public final class Tree {
 
             if (!Objects.equals(event1, event2)
                     // cursor
-                    || !Objects.equals(tree1.nodeType(), tree2.nodeType())
-                    || (tree1.nodeType().isScalar() && !scalarEquals.equals(tree1, tree2))) {
+                    || tree1.nodeType() != tree2.nodeType()
+                    || (tree1.nodeType().isScalar() && !scalarEquals.test(tree1, tree2))) {
 
                 return false;
             }
