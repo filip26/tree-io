@@ -145,7 +145,7 @@ public final class Tree {
      * @return {@code true} if both values are deeply equal
      */
     public static boolean deepEquals(Object a, Object b) {
-        return deepEquals(a, b, Objects::equals, -1);
+        return deepEquals(a, b, -1, Objects::equals);
     }
 
     /**
@@ -166,7 +166,7 @@ public final class Tree {
      * @return {@code true} if both values are deeply equal
      */
     public static boolean deepEquals(Object a, Object b, int limit) {
-        return deepEquals(a, b, Objects::equals, limit);
+        return deepEquals(a, b, limit, Objects::equals);
     }
 
     /**
@@ -185,14 +185,14 @@ public final class Tree {
      *
      * @param a            the first value to compare
      * @param b            the second value to compare
-     * @param numberEquals the strategy to compare numeric values
      * @param limit        the maximum number of nodes to visit or {@code -1}, will
      *                     throw an {@link IllegalStateException} if this limit is
      *                     exceeded
+     * @param numberEquals the strategy to compare numeric values
      * @return {@code true} if both values are deeply equal
      * @throws NullPointerException if {@code numberEquals} is {@code null}
      */
-    public static boolean deepEquals(Object a, Object b, BiPredicate<Number, Number> numberEquals, int limit) {
+    public static boolean deepEquals(Object a, Object b, int limit, BiPredicate<Number, Number> numberEquals) {
 
         if (a == b) {
             return true;
