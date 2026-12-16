@@ -1,6 +1,7 @@
 package com.apicatalog.tree.io;
 
 import java.io.UncheckedIOException;
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -128,10 +129,45 @@ public final class Tree {
         return !tree1.hasNext() && !tree2.hasNext();
     }
 
+    /**
+     * Determines deep equality between two values using standard numeric equality.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values are compared using {@link Objects#equals(Object, Object)}.
+     *
+     * @param a the first value to compare
+     * @param b the second value to compare
+     * @return {@code true} if both values are deeply equal
+     */
     public static boolean deepEquals(Object a, Object b) {
         return deepEquals(a, b, Objects::equals);
     }
 
+    /**
+     * Determines deep equality between two values using the specified numeric
+     * equality strategy.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values, including elements of numeric primitive arrays, are compared
+     * using the supplied {@code numberEquals} predicate. Other scalar values use
+     * their standard equality semantics.
+     *
+     * @param a            the first value to compare
+     * @param b            the second value to compare
+     * @param numberEquals the strategy to compare numeric values
+     * @return {@code true} if both values are deeply equal
+     * @throws NullPointerException if {@code numberEquals} is {@code null}
+     */
     public static boolean deepEquals(Object a, Object b, BiPredicate<Number, Number> numberEquals) {
 
         if (a == b) {
@@ -142,16 +178,20 @@ public final class Tree {
             return false;
         }
 
+        // strings
         if (a instanceof String && b instanceof String || a instanceof Boolean && b instanceof Boolean) {
             return Objects.equals(a, b);
         }
+
+        // numbers
         if (a instanceof Number na && b instanceof Number nb) {
             return numberEquals.test(na, nb);
         }
-        if (a instanceof byte[] ba && b instanceof byte[] bb) {
-            return Arrays.equals(ba, bb);
-        }
-        if (a instanceof Collection && b instanceof Collection || a instanceof Map && b instanceof Map) {
+
+        // traverse maps and collections
+        if (a instanceof Collection && b instanceof Collection
+                || a instanceof Map && b instanceof Map
+                || a instanceof Object[] && b instanceof Object[]) {
             return identical(new NativeTraverser(a), new NativeTraverser(b), (aa, bb) -> {
 
                 if (aa.nodeType() != bb.nodeType()) {
@@ -166,6 +206,41 @@ public final class Tree {
                 default -> false;
                 };
             });
+        }
+
+        // binary arrays
+        if (a instanceof byte[] ba && b instanceof byte[] bb) {
+            return Arrays.equals(ba, bb);
+        }
+
+        // custom enums
+        if (a instanceof Enum ea && b instanceof Enum eb) {
+            return ea == eb;
+        }
+
+        // other primitive arrays
+        if (a.getClass().isArray() && a.getClass().getComponentType().isPrimitive()
+                && b.getClass().isArray() && b.getClass().getComponentType().isPrimitive()) {
+
+            int length = Array.getLength(a);
+
+            if (length != Array.getLength(b)) {
+                return false;
+            }
+
+            for (int i = 0; i < length; i++) {
+                var aa = Array.get(a, i);
+                var bb = Array.get(b, i);
+
+                if (aa instanceof Number na && bb instanceof Number nb) {
+                    if (!numberEquals.test(na, nb)) {
+                        return false;
+                    }
+                } else if (!Objects.equals(aa, bb)) {
+                    return false;
+                }
+            }
+            return true;
         }
         return false;
     }
