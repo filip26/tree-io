@@ -375,11 +375,11 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     public NativeTraverser orderKeysLexically() {
-        this.entryComparator = NativeTraverser::compareKeysAsString;
+        this.entryComparator = NativeTraverser::compareKeysLexically;
         return this;
     }
 
-    public static int compareKeysAsString(Entry<?, ?> a, Entry<?, ?> b) {
+    public static int compareKeysLexically(Entry<?, ?> a, Entry<?, ?> b) {
         return a.getKey().toString().compareTo(b.getKey().toString());
     }
 
