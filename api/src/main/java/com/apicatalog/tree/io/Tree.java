@@ -145,7 +145,28 @@ public final class Tree {
      * @return {@code true} if both values are deeply equal
      */
     public static boolean deepEquals(Object a, Object b) {
-        return deepEquals(a, b, Objects::equals);
+        return deepEquals(a, b, Objects::equals, -1);
+    }
+
+    /**
+     * Determines deep equality between two values using standard numeric equality.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values are compared using {@link Objects#equals(Object, Object)}.
+     *
+     * @param a     the first value to compare
+     * @param b     the second value to compare
+     * @param limit the maximum number of nodes to visit or {@code -1}, will throw
+     *              an {@link IllegalStateException} if this limit is exceeded
+     * @return {@code true} if both values are deeply equal
+     */
+    public static boolean deepEquals(Object a, Object b, int limit) {
+        return deepEquals(a, b, Objects::equals, limit);
     }
 
     /**
@@ -165,10 +186,13 @@ public final class Tree {
      * @param a            the first value to compare
      * @param b            the second value to compare
      * @param numberEquals the strategy to compare numeric values
+     * @param limit        the maximum number of nodes to visit or {@code -1}, will
+     *                     throw an {@link IllegalStateException} if this limit is
+     *                     exceeded
      * @return {@code true} if both values are deeply equal
      * @throws NullPointerException if {@code numberEquals} is {@code null}
      */
-    public static boolean deepEquals(Object a, Object b, BiPredicate<Number, Number> numberEquals) {
+    public static boolean deepEquals(Object a, Object b, BiPredicate<Number, Number> numberEquals, int limit) {
 
         if (a == b) {
             return true;
@@ -192,20 +216,23 @@ public final class Tree {
         if (a instanceof Collection && b instanceof Collection
                 || a instanceof Map && b instanceof Map
                 || a instanceof Object[] && b instanceof Object[]) {
-            return identical(new NativeTraverser(a), new NativeTraverser(b), (aa, bb) -> {
+            return identical(
+                    new NativeTraverser(a).maxVisited(limit),
+                    new NativeTraverser(b).maxVisited(limit),
+                    (aa, bb) -> {
 
-                if (aa.nodeType() != bb.nodeType()) {
-                    return false;
-                }
-                return switch (aa.nodeType()) {
-                case NULL, TRUE, FALSE -> true;
-                case BINARY -> Arrays.equals(aa.binaryValue(), bb.binaryValue());
-                case STRING -> Objects.equals(aa.stringValue(), bb.stringValue());
-                case NUMBER -> numberEquals.test(aa.numberValue(), bb.numberValue());
-                case MAP, SEQUENCE -> throw new IllegalStateException();
-                default -> false;
-                };
-            });
+                        if (aa.nodeType() != bb.nodeType()) {
+                            return false;
+                        }
+                        return switch (aa.nodeType()) {
+                        case NULL, TRUE, FALSE -> true;
+                        case BINARY -> Arrays.equals(aa.binaryValue(), bb.binaryValue());
+                        case STRING -> Objects.equals(aa.stringValue(), bb.stringValue());
+                        case NUMBER -> numberEquals.test(aa.numberValue(), bb.numberValue());
+                        case MAP, SEQUENCE -> throw new IllegalStateException();
+                        default -> false;
+                        };
+                    });
         }
 
         // binary arrays
