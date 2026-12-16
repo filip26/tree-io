@@ -66,4 +66,9 @@ public interface TreeCursor {
     default long dimension() {
         return -1;
     }
+
+    @FunctionalInterface
+    public interface Equality {
+        boolean equals(TreeCursor cursor1, TreeCursor cursor2);
+    }
 }

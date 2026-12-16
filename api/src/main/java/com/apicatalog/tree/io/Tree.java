@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -108,7 +109,7 @@ public final class Tree {
      * @param scalarEquals the strategy to compare scalar values
      * @return true if both trees are identical in structure and content
      */
-    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, ScalarEquality scalarEquals) {
+    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, TreeCursor.Equality scalarEquals) {
 
         while (tree1.hasNext() && tree2.hasNext()) {
 
@@ -118,7 +119,7 @@ public final class Tree {
             if (!Objects.equals(event1, event2)
                     // cursor
                     || !Objects.equals(tree1.nodeType(), tree2.nodeType())
-                    || (tree1.nodeType().isScalar() && !scalarEquals.test(tree1, tree2))) {
+                    || (tree1.nodeType().isScalar() && !scalarEquals.equals(tree1, tree2))) {
 
                 return false;
             }
@@ -128,6 +129,10 @@ public final class Tree {
     }
 
     public static boolean deepEquals(Object a, Object b) {
+        return deepEquals(a, b, Objects::equals);
+    }
+
+    public static boolean deepEquals(Object a, Object b, BiPredicate<Number, Number> numberEquals) {
 
         if (a == b) {
             return true;
@@ -137,67 +142,31 @@ public final class Tree {
             return false;
         }
 
-        if (a instanceof Map<?, ?> mapA && b instanceof Map<?, ?> mapB) {
-            if (mapA.size() != mapB.size()) {
-                return false;
-            }
-            if (mapA.isEmpty()) {
-                return true;
-            }
-            for (var entry : mapA.entrySet()) {
-                if (!mapB.containsKey(entry.getKey())
-                        || !deepEquals(entry.getValue(), mapB.get(entry.getKey()))) {
-                    return false;
-                }
-            }
-            return true;
-
-        } else if (a instanceof Collection<?> colA && b instanceof Collection<?> colB) {
-            if (colA.size() != colB.size()) {
-                return false;
-            }
-            if (colA.isEmpty()) {
-                return true;
-            }
-
-            var it1 = colA.iterator();
-            var it2 = colB.iterator();
-
-            while (it1.hasNext() && it2.hasNext()) {
-                if (!deepEquals(it1.next(), it2.next())) {
-                    return false;
-                }
-            }
-            return !it1.hasNext() && !it2.hasNext();
-
-        } else if (a instanceof String sa && b instanceof String sb) {
-            return sa.equals(sb);
-
-        } else if (a instanceof Number na && b instanceof Number nb) {
-            return asDecimal(na).equals(asDecimal(nb));
-
-        } else if (a instanceof Boolean ba && b instanceof Boolean bb) {
-            return Objects.equals(ba, bb);
-
-        } else if (a instanceof byte[] aa && b instanceof byte[] ab) {
-            return Arrays.equals(aa, ab);
-
-        } else if (a instanceof Object[] aa && b instanceof Object[] ab) {
-
-            if (aa.length != ab.length) {
-                return false;
-            }
-            if (aa.length == 0) {
-                return true;
-            }
-            for (int i = 0; i < aa.length; i++) {
-                if (!deepEquals(aa[i], ab[i])) {
-                    return false;
-                }
-            }
-            return true;
+        if (a instanceof String && b instanceof String || a instanceof Boolean && b instanceof Boolean) {
+            return Objects.equals(a, b);
         }
+        if (a instanceof Number na && b instanceof Number nb) {
+            return numberEquals.test(na, nb);
+        }
+        if (a instanceof byte[] ba && b instanceof byte[] bb) {
+            return Arrays.equals(ba, bb);
+        }
+        if (a instanceof Collection && b instanceof Collection || a instanceof Map && b instanceof Map) {
+            return identical(new NativeTraverser(a), new NativeTraverser(b), (aa, bb) -> {
 
+                if (aa.nodeType() != bb.nodeType()) {
+                    return false;
+                }
+                return switch (aa.nodeType()) {
+                case NULL, TRUE, FALSE -> true;
+                case BINARY -> Arrays.equals(aa.binaryValue(), bb.binaryValue());
+                case STRING -> Objects.equals(aa.stringValue(), bb.stringValue());
+                case NUMBER -> numberEquals.test(aa.numberValue(), bb.numberValue());
+                case MAP, SEQUENCE -> throw new IllegalStateException();
+                default -> false;
+                };
+            });
+        }
         return false;
     }
 
@@ -377,11 +346,6 @@ public final class Tree {
          * @throws UncheckedIOException if an I/O error occurs during serialization.
          */
         <T extends TreeCursor> boolean accept(Event event, T cursor);
-    }
-
-    @FunctionalInterface
-    public interface ScalarEquality {
-        boolean test(TreeCursor cursor1, TreeCursor cursor2);
     }
 
     /**

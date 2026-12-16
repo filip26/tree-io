@@ -3,7 +3,6 @@ package com.apicatalog.tree.io;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayInputStream;
@@ -49,8 +48,12 @@ class CborTest {
 
             var expected = deserialize(CborTest.class.getResourceAsStream(name + ".bin").readAllBytes());
 
-            var match = Tree.deepEquals(expected, tree);
-            assertTrue(match);
+            if (expected instanceof byte[]) {
+                assertArrayEquals((byte[]) expected, (byte[]) tree);
+                return;
+            }
+
+            assertEquals(expected, tree);
         }
     }
 
