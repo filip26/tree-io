@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 import com.apicatalog.tree.io.Tree.Event;
 import com.apicatalog.tree.io.Tree.Features;
@@ -185,7 +186,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             currentNodeType = NodeType.NULL;
             yield Event.SCALAR;
         }
-        
+
         case Boolean bool -> {
             currentNodeType = bool ? NodeType.TRUE : NodeType.FALSE;
             yield Event.SCALAR;
@@ -252,7 +253,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             currentNodeDimension = array.length;
             yield Event.BEGIN_SEQUENCE;
         }
-        
+
         // primitive array, i.e. int[], double[], etc.
         case Object primitives when primitives != null && primitives.getClass().isArray() && primitives.getClass().getComponentType().isPrimitive() -> {
             stack.push(Event.END_SEQUENCE);
@@ -276,7 +277,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
         default -> throw new IllegalStateException(
                 """
-                Unexpected scalar node value=%s"
+                Unexpected node value=%s"
                 """.formatted(currentNode));
         };
     }
@@ -385,7 +386,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     }
 
     public static int compareKeysLexically(Entry<?, ?> a, Entry<?, ?> b) {
-        return a.getKey().toString().compareTo(b.getKey().toString());
+        return Objects.toString(a.getKey()).compareTo(Objects.toString(b.getKey()));
     }
 
     private static class PrimitiveArrayIternator implements Iterator<Object> {
