@@ -1,9 +1,7 @@
 package com.apicatalog.tree.io;
 
 import java.io.UncheckedIOException;
-import java.util.Comparator;
 import java.util.Iterator;
-import java.util.Map.Entry;
 
 import com.apicatalog.tree.io.Tree.Event;
 import com.apicatalog.tree.io.Tree.EventConsumer;
@@ -23,11 +21,15 @@ import com.apicatalog.tree.io.Tree.NodeType;
 public interface TreeTraverser<T> extends TreeCursor, Iterator<Event> {
 
     /**
-     * Initiates a traversal of the specified tree structure.
+     * Initiates a traversal of the tree structure, forwarding each event to the
+     * specified consumer. Traversal stops when the consumer rejects an event or no
+     * further events are available.
      *
      * @param consumer the visitor logic invoked for each node, receiving the
      *                 current event type and the traverser instance
-     * @throws UncheckedIOException if an I/O error occurs during serialization.
+     * @return {@code true} if traversal completes; {@code false} if the consumer
+     *         stops traversal
+     * @throws UncheckedIOException if an I/O error occurs during traversal.
      */
     default boolean traverse(EventConsumer consumer) {
         while (hasNext()) {
@@ -46,8 +48,4 @@ public interface TreeTraverser<T> extends TreeCursor, Iterator<Event> {
      */
     @Override
     Event next();
-
-    void reset(T tree);
-
-    void comparator(Comparator<Entry<?, ?>> entryComparator);
 }

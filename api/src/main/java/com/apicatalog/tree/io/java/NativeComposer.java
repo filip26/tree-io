@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -16,7 +17,21 @@ import com.apicatalog.tree.io.Tree.NodeType;
 import com.apicatalog.tree.io.TreeComposer;
 import com.apicatalog.tree.io.TreeProcessor;
 
-public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
+/**
+ * Composes tree events into native Java objects.
+ * <p>
+ * Maps are represented by {@link Map}, sequences by {@link List}, and scalar
+ * values by their corresponding Java types. Binary values are represented by
+ * {@code byte[]} arrays.
+ * </p>
+ * <p>
+ * The composer maintains an internal stack to construct nested structures and
+ * associate map keys with their corresponding values.
+ * </p>
+ *
+ * @param <T> the type of the composed tree
+ */
+public final class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
 
     private final Deque<Object> stack;
 
@@ -38,6 +53,9 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
                     NodeType.TRUE,
                     NodeType.NULL));
 
+    /**
+     * Creates a composer for building native Java tree representations.
+     */
     public NativeComposer() {
         this.stack = new ArrayDeque<>();
     }
@@ -47,6 +65,13 @@ public class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
         return FEATURES;
     }
 
+    /**
+     * Returns the composed tree.
+     *
+     * @return the composed tree
+     * @throws IllegalStateException if the composition contains unfinished
+     *                               structures
+     */
     @SuppressWarnings("unchecked")
     @Override
     public T compose() {

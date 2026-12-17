@@ -1,6 +1,7 @@
 package com.apicatalog.tree.io;
 
 import java.io.UncheckedIOException;
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -16,7 +18,26 @@ import com.apicatalog.tree.io.java.NativeComposer;
 import com.apicatalog.tree.io.java.NativeTraverser;
 import com.apicatalog.tree.io.util.PropertyTreeEmitter;
 
+/**
+ * Provides utility methods for reading, writing, copying, comparing, and
+ * converting tree structures.
+ *
+ * <p>
+ * A tree is composed of scalar values and structural nodes, such as maps,
+ * collections, and arrays. The methods provide a common interface for working
+ * with these structures independently.
+ *
+ * <p>
+ * Tree traversal and structural comparison use iterative processing to support
+ * deeply nested structures without relying on recursive method calls.
+ * 
+ * @since 1.0.0
+ */
 public final class Tree {
+
+    private Tree() {
+        // protected
+    }
 
     /**
      * Parses input from the given parser into a tree structure composed of Map,
@@ -108,7 +129,7 @@ public final class Tree {
      * @param scalarEquals the strategy to compare scalar values
      * @return true if both trees are identical in structure and content
      */
-    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, ScalarEquality scalarEquals) {
+    public static boolean identical(TreeTraverser<?> tree1, TreeTraverser<?> tree2, BiPredicate<TreeCursor, TreeCursor> scalarEquals) {
 
         while (tree1.hasNext() && tree2.hasNext()) {
 
@@ -117,7 +138,7 @@ public final class Tree {
 
             if (!Objects.equals(event1, event2)
                     // cursor
-                    || !Objects.equals(tree1.nodeType(), tree2.nodeType())
+                    || tree1.nodeType() != tree2.nodeType()
                     || (tree1.nodeType().isScalar() && !scalarEquals.test(tree1, tree2))) {
 
                 return false;
@@ -127,7 +148,70 @@ public final class Tree {
         return !tree1.hasNext() && !tree2.hasNext();
     }
 
+    /**
+     * Determines deep equality between two values using standard numeric equality.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values are compared using {@link Objects#equals(Object, Object)}.
+     *
+     * @param a the first value to compare
+     * @param b the second value to compare
+     * @return {@code true} if both values are deeply equal
+     */
     public static boolean deepEquals(Object a, Object b) {
+        return deepEquals(a, b, -1, Objects::equals);
+    }
+
+    /**
+     * Determines deep equality between two values using standard numeric equality.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values are compared using {@link Objects#equals(Object, Object)}.
+     *
+     * @param a     the first value to compare
+     * @param b     the second value to compare
+     * @param limit the maximum number of nodes to visit or {@code -1}, will throw
+     *              an {@link IllegalStateException} if this limit is exceeded
+     * @return {@code true} if both values are deeply equal
+     */
+    public static boolean deepEquals(Object a, Object b, int limit) {
+        return deepEquals(a, b, limit, Objects::equals);
+    }
+
+    /**
+     * Determines deep equality between two values using the specified numeric
+     * equality strategy.
+     *
+     * <p>
+     * Supports scalar values, primitive arrays, object arrays, collections, maps,
+     * and nested structures. Nested structures are compared using pull-based,
+     * non-recursive iteration.
+     *
+     * <p>
+     * Numeric values, including elements of numeric primitive arrays, are compared
+     * using the supplied {@code numberEquals} predicate. Other scalar values use
+     * their standard equality semantics.
+     *
+     * @param a            the first value to compare
+     * @param b            the second value to compare
+     * @param limit        the maximum number of nodes to visit or {@code -1}, will
+     *                     throw an {@link IllegalStateException} if this limit is
+     *                     exceeded
+     * @param numberEquals the strategy to compare numeric values
+     * @return {@code true} if both values are deeply equal
+     * @throws NullPointerException if {@code numberEquals} is {@code null}
+     */
+    public static boolean deepEquals(Object a, Object b, int limit, BiPredicate<Number, Number> numberEquals) {
 
         if (a == b) {
             return true;
@@ -137,70 +221,83 @@ public final class Tree {
             return false;
         }
 
-        if (a instanceof Map<?, ?> mapA && b instanceof Map<?, ?> mapB) {
-            if (mapA.size() != mapB.size()) {
+        // strings
+        if (a instanceof String && b instanceof String || a instanceof Boolean && b instanceof Boolean) {
+            return Objects.equals(a, b);
+        }
+
+        // numbers
+        if (a instanceof Number na && b instanceof Number nb) {
+            return numberEquals.test(na, nb);
+        }
+
+        // traverse maps and collections
+        if (a instanceof Collection && b instanceof Collection
+                || a instanceof Map && b instanceof Map
+                || a instanceof Object[] && b instanceof Object[]) {
+            return identical(
+                    new NativeTraverser(a).maxVisited(limit).orderKeysLexically(),
+                    new NativeTraverser(b).maxVisited(limit).orderKeysLexically(),
+                    (aa, bb) -> {
+
+                        if (aa.nodeType() != bb.nodeType()) {
+                            return false;
+                        }
+                        return switch (aa.nodeType()) {
+                        case NULL, TRUE, FALSE -> true;
+                        case BINARY -> Arrays.equals(aa.binaryValue(), bb.binaryValue());
+                        case STRING -> Objects.equals(aa.stringValue(), bb.stringValue());
+                        case NUMBER -> numberEquals.test(aa.numberValue(), bb.numberValue());
+                        case MAP, SEQUENCE -> throw new IllegalStateException();
+                        default -> false;
+                        };
+                    });
+        }
+
+        // binary arrays
+        if (a instanceof byte[] ba && b instanceof byte[] bb) {
+            return Arrays.equals(ba, bb);
+        }
+
+        // custom enums
+        if (a instanceof Enum ea && b instanceof Enum eb) {
+            return ea == eb;
+        }
+
+        // other primitive arrays
+        if (a.getClass().isArray() && a.getClass().getComponentType().isPrimitive()
+                && b.getClass().isArray() && b.getClass().getComponentType().isPrimitive()) {
+
+            int length = Array.getLength(a);
+
+            if (length != Array.getLength(b)) {
                 return false;
             }
-            if (mapA.isEmpty()) {
-                return true;
-            }
-            for (var entry : mapA.entrySet()) {
-                if (!mapB.containsKey(entry.getKey())
-                        || !deepEquals(entry.getValue(), mapB.get(entry.getKey()))) {
-                    return false;
-                }
-            }
-            return true;
 
-        } else if (a instanceof Collection<?> colA && b instanceof Collection<?> colB) {
-            if (colA.size() != colB.size()) {
-                return false;
-            }
-            if (colA.isEmpty()) {
-                return true;
-            }
+            for (int i = 0; i < length; i++) {
+                var aa = Array.get(a, i);
+                var bb = Array.get(b, i);
 
-            var it1 = colA.iterator();
-            var it2 = colB.iterator();
-
-            while (it1.hasNext() && it2.hasNext()) {
-                if (!deepEquals(it1.next(), it2.next())) {
-                    return false;
-                }
-            }
-            return !it1.hasNext() && !it2.hasNext();
-
-        } else if (a instanceof String sa && b instanceof String sb) {
-            return sa.equals(sb);
-
-        } else if (a instanceof Number na && b instanceof Number nb) {
-            return asDecimal(na).equals(asDecimal(nb));
-
-        } else if (a instanceof Boolean ba && b instanceof Boolean bb) {
-            return Objects.equals(ba, bb);
-
-        } else if (a instanceof byte[] aa && b instanceof byte[] ab) {
-            return Arrays.equals(aa, ab);
-
-        } else if (a instanceof Object[] aa && b instanceof Object[] ab) {
-
-            if (aa.length != ab.length) {
-                return false;
-            }
-            if (aa.length == 0) {
-                return true;
-            }
-            for (int i = 0; i < aa.length; i++) {
-                if (!deepEquals(aa[i], ab[i])) {
+                if (aa instanceof Number na && bb instanceof Number nb) {
+                    if (!numberEquals.test(na, nb)) {
+                        return false;
+                    }
+                } else if (!Objects.equals(aa, bb)) {
                     return false;
                 }
             }
             return true;
         }
-
         return false;
     }
 
+    /**
+     * Creates a property-tree ({@code Map<String, ?>}) emitter that delegates to
+     * the supplied emitter.
+     *
+     * @param emitter the underlying tree emitter
+     * @return a property-tree emitter
+     */
     public static PropertyTreeEmitter newPropertyTree(TreeEmitter emitter) {
         return new PropertyTreeEmitter(emitter);
     }
@@ -215,6 +312,7 @@ public final class Tree {
      * <li>If the node is not a collection, wraps it in a single-element
      * iterable.</li>
      * <li>If the node is {@code null}, returns an empty iterable.</li>
+     * <li>If the node is a stream, consumes it and collects its elements.</li>
      * </ul>
      *
      * @param node the node to convert.
@@ -236,6 +334,11 @@ public final class Tree {
 
     /**
      * Returns the node's contents as a universal {@link Stream}.
+     *
+     * <p>
+     * If the node is already a stream, it is returned directly. Collections are
+     * converted to streams, scalar values are wrapped in a single-element stream,
+     * and {@code null} produces an empty stream.
      *
      * @param node the node to convert.
      * @return a non-null {@link Stream} representing the node's contents.
@@ -268,14 +371,14 @@ public final class Tree {
     }
 
     /**
-     * Converts a given node to a {@link BigDecimal}, if possible. This method can
-     * be used to treat both numeric and string nodes as decimal values.
+     * Converts a given node to a {@link BigDecimal}, if possible.
      *
      * @param node the node to convert.
      * @return the {@link BigDecimal} representation.
-     * @throws NumberFormatException if a string node cannot be parsed into a
-     *                               BigDecimal.
-     * @throws ClassCastException    if the node is neither a number nor a string.
+     * @throws NumberFormatException    if a string node cannot be parsed into a
+     *                                  BigDecimal.
+     * @throws IllegalArgumentException if the node is neither a number nor a
+     *                                  string.
      */
     public static BigDecimal asDecimal(Object node) {
         return switch (node) {
@@ -292,6 +395,17 @@ public final class Tree {
         };
     }
 
+    /**
+     * Returns the node as a collection.
+     *
+     * <p>
+     * If the node is already a collection, it is returned directly. Otherwise, a
+     * non-null node is wrapped in a single-element collection. A null node produces
+     * an empty collection.
+     *
+     * @param node the node to convert
+     * @return the collection representing the node's contents
+     */
     public static Collection<?> asCollection(Object node) {
         return node instanceof Collection col
                 ? col
@@ -300,33 +414,67 @@ public final class Tree {
                         : List.of();
     }
 
+    /**
+     * Determines whether the node represents an integral numeric value.
+     *
+     * <p>
+     * Recognizes {@link Byte}, {@link Short}, {@link Integer}, {@link Long}, and
+     * {@link BigInteger}. Floating-point and decimal types are not considered
+     * integral, even when their values have no fractional part.
+     *
+     * @param node the node to inspect
+     * @return {@code true} if the node is an integral numeric type
+     */
     public static boolean isIntegral(Object node) {
         return node != null
-                && (node instanceof Integer
+                && (node instanceof Byte
+                        || node instanceof Short
+                        || node instanceof Integer
                         || node instanceof Long
                         || node instanceof BigInteger);
     }
 
+    /**
+     * Determines whether the supplied object represents a supported tree node.
+     *
+     * <p>
+     * Supported nodes include scalar values, maps, collections, and arrays.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object represents a supported tree node
+     */
     public static boolean isNode(Object node) {
         return isScalar(node)
-                || node instanceof Map
-                || node instanceof Collection
+                || node instanceof Map<?, ?>
+                || node instanceof Collection<?>
                 || node.getClass().isArray();
     }
 
+    /**
+     * Determines whether the supplied object represents a scalar tree node.
+     *
+     * <p>
+     * Scalar nodes include {@code null}, strings, booleans, numbers, and binary
+     * byte arrays.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object represents a scalar node
+     */
     public static boolean isScalar(Object node) {
         return node == null
                 || node instanceof String
                 || node instanceof Boolean
-                || node instanceof Integer
-                || node instanceof Long
-                || node instanceof BigInteger
-                || node instanceof Double
-                || node instanceof BigDecimal
-                || node instanceof Float
+                || node instanceof Number
                 || node instanceof byte[];
     }
 
+    /**
+     * Determines the {@link NodeType} corresponding to the supplied object.
+     *
+     * @param node the object to inspect
+     * @return the corresponding node type
+     * @throws IllegalArgumentException if the object is not a recognized node type
+     */
     public static NodeType type(Object node) {
         if (node == null) {
             return NodeType.NULL;
@@ -356,6 +504,9 @@ public final class Tree {
         throw new IllegalArgumentException("Unrecognized node type='" + node.getClass() + ", value=" + node + "'.");
     }
 
+    /**
+     * Represents structural events generated during tree traversal.
+     */
     public enum Event {
         BEGIN_MAP,
         END_MAP,
@@ -364,24 +515,22 @@ public final class Tree {
         SCALAR,
     }
 
-    // --- ... ---
-
+    /**
+     * Consumes structural events produced during tree traversal.
+     */
     @FunctionalInterface
     public interface EventConsumer {
+
         /**
-         * 
-         * @param <T>
-         * @param event
-         * @param cursor
-         * @return
-         * @throws UncheckedIOException if an I/O error occurs during serialization.
+         * Accepts a structural event and its associated cursor.
+         *
+         * @param <T>    the type of the tree cursor
+         * @param event  the event being consumed
+         * @param cursor the cursor providing access to the current node
+         * @return {@code true} if the event was accepted; {@code false} otherwise
+         * @throws UncheckedIOException if an I/O error occurs during serialization
          */
         <T extends TreeCursor> boolean accept(Event event, T cursor);
-    }
-
-    @FunctionalInterface
-    public interface ScalarEquality {
-        boolean test(TreeCursor cursor1, TreeCursor cursor2);
     }
 
     /**
@@ -424,6 +573,9 @@ public final class Tree {
         ENTRY_VALUE,
     }
 
+    /**
+     * Represents the supported types of tree nodes.
+     */
     public enum NodeType {
 
         /**
@@ -494,6 +646,15 @@ public final class Tree {
         }
     }
 
+    /**
+     * Describes the node types supported by a tree adapter.
+     *
+     * <p>
+     * The supported key types and node types are stored as immutable sets.
+     *
+     * @param keys  the scalar types supported as map keys
+     * @param nodes the complete set of supported node types
+     */
     public static final record Features(
             Set<NodeType> keys,
             Set<NodeType> nodes) {

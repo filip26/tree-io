@@ -25,11 +25,12 @@
     </properties>
 
     <name>Tree I/O - API</name>
-    
+
     <description>
-    Tree I/O provides a uniform, adaptable, and pluggable representation of hierarchical value trees. This module defines the core API, including node adapters and traversal utilities.
+        A uniform, adaptable, and pluggable API for reading, writing, and
+        processing heterogeneous hierarchical value trees.
     </description>
-    
+
     <licenses>
         <license>
             <name>Apache License, Version 2.0</name>
@@ -153,26 +154,26 @@
                         <version>3.2.8</version>
                         <executions>
                             <execution>
-                              <id>sign-artifacts</id>
-                              <phase>verify</phase>
-                              <goals>
-                                  <goal>sign</goal>
-                              </goals>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
                             </execution>
                         </executions>
                     </plugin>
-               <plugin>
-                  <groupId>org.sonatype.central</groupId>
-                  <artifactId>central-publishing-maven-plugin</artifactId>
-                  <version>0.12.0</version>
-                <extensions>true</extensions>
-                  <configuration>
-                    <publishingServerId>central</publishingServerId>
-                    <autoPublish>true</autoPublish>
-                  </configuration>
-                </plugin>                    
-            </plugins>
-            </build>          
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
-    </profiles>    
+    </profiles>
 </project>
