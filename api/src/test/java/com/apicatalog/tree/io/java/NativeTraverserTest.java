@@ -41,15 +41,15 @@ class NativeTraverserTest {
 
                 result.append(event).append(',')
                         .append(traverser.context()).append(',')
-                        .append(traverser.nodeType());
+                        .append(traverser.nodeType()).append(',');
                 if (Tree.isScalar(traverser.node())) {
-                    result.append(',');
-
                     if (traverser.node() instanceof byte[] binary) {
                         result.append("0x").append(HexFormat.of().formatHex(binary));
                     } else {
                         result.append(traverser.node());
                     }
+                } else {
+                    result.append(traverser.dimension());
                 }
                 result.append('\n');
             }
