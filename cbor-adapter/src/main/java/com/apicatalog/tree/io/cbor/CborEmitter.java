@@ -24,7 +24,7 @@ import co.nstant.in.cbor.model.MajorType;
  * Emits tree events as Concise Binary Object Representation (CBOR) data items
  * to an underlying {@link OutputStream}.
  */
-public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
+public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
 
     private enum Structure {
         FINITE_MAP,

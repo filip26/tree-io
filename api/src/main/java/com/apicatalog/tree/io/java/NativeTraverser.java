@@ -297,6 +297,12 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             currentNodeType = NodeType.STRING;
             yield Event.SCALAR;
         }
+        
+        case Character ch -> {
+            currentNode = Character.toString(ch);
+            currentNodeType = NodeType.STRING;
+            yield Event.SCALAR;
+        }
 
         default -> throw new IllegalStateException(
                 """
