@@ -134,7 +134,6 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
                     currentNodeDimension = array.length;
                 }
                 default -> {
-                    // TODO revise, the array above should grab it all
                     if (it instanceof PrimitiveArrayIternator primitiveArray) {
                         currentNodeType = NodeType.SEQUENCE;
                         currentNodeDimension = primitiveArray.length;
@@ -186,6 +185,21 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             currentNodeType = NodeType.NULL;
             yield Event.SCALAR;
         }
+        
+        case Boolean bool -> {
+            currentNodeType = bool ? NodeType.TRUE : NodeType.FALSE;
+            yield Event.SCALAR;
+        }
+
+        case String string -> {
+            currentNodeType = NodeType.STRING;
+            yield Event.SCALAR;
+        }
+
+        case Number number -> {
+            currentNodeType = NodeType.NUMBER;
+            yield Event.SCALAR;
+        }
 
         case Collection<?> col -> {
             stack.push(Event.END_SEQUENCE);
@@ -225,6 +239,20 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             yield Event.SCALAR;
         }
 
+        // object arrays, i.e. String
+        case Object[] array -> {
+            stack.push(Event.END_SEQUENCE);
+            stack.push(currentNodeContext);
+            stack.push(array);
+            stack.push(arrayIterator(array));
+            stack.push(NodeContext.FIRST_ELEMENT);
+
+            depth += 1;
+            currentNodeType = NodeType.SEQUENCE;
+            currentNodeDimension = array.length;
+            yield Event.BEGIN_SEQUENCE;
+        }
+        
         // primitive array, i.e. int[], double[], etc.
         case Object primitives when primitives != null && primitives.getClass().isArray() && primitives.getClass().getComponentType().isPrimitive() -> {
             stack.push(Event.END_SEQUENCE);
@@ -240,39 +268,16 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
             yield Event.BEGIN_SEQUENCE;
         }
 
-        // object arrays, i.e. String
-        case Object[] array -> {
-            stack.push(Event.END_SEQUENCE);
-            stack.push(currentNodeContext);
-            stack.push(array);
-            stack.push(arrayIterator(array));
-            stack.push(NodeContext.FIRST_ELEMENT);
-
-            depth += 1;
-            currentNodeType = NodeType.SEQUENCE;
-            currentNodeDimension = array.length;
-            yield Event.BEGIN_SEQUENCE;
-        }
-
         case Enum<?> enumeration -> {
             currentNode = enumeration.name();
             currentNodeType = NodeType.STRING;
             yield Event.SCALAR;
         }
 
-        default -> {
-            currentNodeType = switch (currentNode) {
-            case Boolean bool -> bool ? NodeType.TRUE : NodeType.FALSE;
-            case String string -> NodeType.STRING;
-            case Number number -> NodeType.NUMBER;
-
-            default -> throw new IllegalStateException(
-                    """
-                    Unexpected scalar node value=%s"
-                    """.formatted(currentNode));
-            };
-            yield Event.SCALAR;
-        }
+        default -> throw new IllegalStateException(
+                """
+                Unexpected scalar node value=%s"
+                """.formatted(currentNode));
         };
     }
 
