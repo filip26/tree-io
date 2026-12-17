@@ -18,7 +18,26 @@ import com.apicatalog.tree.io.java.NativeComposer;
 import com.apicatalog.tree.io.java.NativeTraverser;
 import com.apicatalog.tree.io.util.PropertyTreeEmitter;
 
+/**
+ * Provides utility methods for reading, writing, copying, comparing, and
+ * converting tree structures.
+ *
+ * <p>
+ * A tree is composed of scalar values and structural nodes, such as maps,
+ * collections, and arrays. The methods provide a common interface for working
+ * with these structures independently.
+ *
+ * <p>
+ * Tree traversal and structural comparison use iterative processing to support
+ * deeply nested structures without relying on recursive method calls.
+ * 
+ * @since 1.0.0
+ */
 public final class Tree {
+
+    private Tree() {
+        // protected
+    }
 
     /**
      * Parses input from the given parser into a tree structure composed of Map,
@@ -272,6 +291,13 @@ public final class Tree {
         return false;
     }
 
+    /**
+     * Creates a property-tree ({@code Map<String, ?>}) emitter that delegates to
+     * the supplied emitter.
+     *
+     * @param emitter the underlying tree emitter
+     * @return a property-tree emitter
+     */
     public static PropertyTreeEmitter newPropertyTree(TreeEmitter emitter) {
         return new PropertyTreeEmitter(emitter);
     }
@@ -286,6 +312,7 @@ public final class Tree {
      * <li>If the node is not a collection, wraps it in a single-element
      * iterable.</li>
      * <li>If the node is {@code null}, returns an empty iterable.</li>
+     * <li>If the node is a stream, consumes it and collects its elements.</li>
      * </ul>
      *
      * @param node the node to convert.
@@ -307,6 +334,11 @@ public final class Tree {
 
     /**
      * Returns the node's contents as a universal {@link Stream}.
+     *
+     * <p>
+     * If the node is already a stream, it is returned directly. Collections are
+     * converted to streams, scalar values are wrapped in a single-element stream,
+     * and {@code null} produces an empty stream.
      *
      * @param node the node to convert.
      * @return a non-null {@link Stream} representing the node's contents.
@@ -339,14 +371,14 @@ public final class Tree {
     }
 
     /**
-     * Converts a given node to a {@link BigDecimal}, if possible. This method can
-     * be used to treat both numeric and string nodes as decimal values.
+     * Converts a given node to a {@link BigDecimal}, if possible.
      *
      * @param node the node to convert.
      * @return the {@link BigDecimal} representation.
-     * @throws NumberFormatException if a string node cannot be parsed into a
-     *                               BigDecimal.
-     * @throws ClassCastException    if the node is neither a number nor a string.
+     * @throws NumberFormatException    if a string node cannot be parsed into a
+     *                                  BigDecimal.
+     * @throws IllegalArgumentException if the node is neither a number nor a
+     *                                  string.
      */
     public static BigDecimal asDecimal(Object node) {
         return switch (node) {
@@ -363,6 +395,17 @@ public final class Tree {
         };
     }
 
+    /**
+     * Returns the node as a collection.
+     *
+     * <p>
+     * If the node is already a collection, it is returned directly. Otherwise, a
+     * non-null node is wrapped in a single-element collection. A null node produces
+     * an empty collection.
+     *
+     * @param node the node to convert
+     * @return the collection representing the node's contents
+     */
     public static Collection<?> asCollection(Object node) {
         return node instanceof Collection col
                 ? col
@@ -371,33 +414,67 @@ public final class Tree {
                         : List.of();
     }
 
+    /**
+     * Determines whether the node represents an integral numeric value.
+     *
+     * <p>
+     * Recognizes {@link Byte}, {@link Short}, {@link Integer}, {@link Long}, and
+     * {@link BigInteger}. Floating-point and decimal types are not considered
+     * integral, even when their values have no fractional part.
+     *
+     * @param node the node to inspect
+     * @return {@code true} if the node is an integral numeric type
+     */
     public static boolean isIntegral(Object node) {
         return node != null
-                && (node instanceof Integer
+                && (node instanceof Byte
+                        || node instanceof Short
+                        || node instanceof Integer
                         || node instanceof Long
                         || node instanceof BigInteger);
     }
 
+    /**
+     * Determines whether the supplied object represents a supported tree node.
+     *
+     * <p>
+     * Supported nodes include scalar values, maps, collections, and arrays.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object represents a supported tree node
+     */
     public static boolean isNode(Object node) {
         return isScalar(node)
-                || node instanceof Map
-                || node instanceof Collection
+                || node instanceof Map<?, ?>
+                || node instanceof Collection<?>
                 || node.getClass().isArray();
     }
 
+    /**
+     * Determines whether the supplied object represents a scalar tree node.
+     *
+     * <p>
+     * Scalar nodes include {@code null}, strings, booleans, numbers, and binary
+     * byte arrays.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object represents a scalar node
+     */
     public static boolean isScalar(Object node) {
         return node == null
                 || node instanceof String
                 || node instanceof Boolean
-                || node instanceof Integer
-                || node instanceof Long
-                || node instanceof BigInteger
-                || node instanceof Double
-                || node instanceof BigDecimal
-                || node instanceof Float
+                || node instanceof Number
                 || node instanceof byte[];
     }
 
+    /**
+     * Determines the {@link NodeType} corresponding to the supplied object.
+     *
+     * @param node the object to inspect
+     * @return the corresponding node type
+     * @throws IllegalArgumentException if the object is not a recognized node type
+     */
     public static NodeType type(Object node) {
         if (node == null) {
             return NodeType.NULL;
@@ -427,6 +504,9 @@ public final class Tree {
         throw new IllegalArgumentException("Unrecognized node type='" + node.getClass() + ", value=" + node + "'.");
     }
 
+    /**
+     * Represents structural events generated during tree traversal.
+     */
     public enum Event {
         BEGIN_MAP,
         END_MAP,
@@ -435,17 +515,20 @@ public final class Tree {
         SCALAR,
     }
 
-    // --- ... ---
-
+    /**
+     * Consumes structural events produced during tree traversal.
+     */
     @FunctionalInterface
     public interface EventConsumer {
+
         /**
-         * 
-         * @param <T>
-         * @param event
-         * @param cursor
-         * @return
-         * @throws UncheckedIOException if an I/O error occurs during serialization.
+         * Accepts a structural event and its associated cursor.
+         *
+         * @param <T>    the type of the tree cursor
+         * @param event  the event being consumed
+         * @param cursor the cursor providing access to the current node
+         * @return {@code true} if the event was accepted; {@code false} otherwise
+         * @throws UncheckedIOException if an I/O error occurs during serialization
          */
         <T extends TreeCursor> boolean accept(Event event, T cursor);
     }
@@ -490,6 +573,9 @@ public final class Tree {
         ENTRY_VALUE,
     }
 
+    /**
+     * Represents the supported types of tree nodes.
+     */
     public enum NodeType {
 
         /**
@@ -560,6 +646,15 @@ public final class Tree {
         }
     }
 
+    /**
+     * Describes the node types supported by a tree adapter.
+     *
+     * <p>
+     * The supported key types and node types are stored as immutable sets.
+     *
+     * @param keys  the scalar types supported as map keys
+     * @param nodes the complete set of supported node types
+     */
     public static final record Features(
             Set<NodeType> keys,
             Set<NodeType> nodes) {

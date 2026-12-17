@@ -7,27 +7,55 @@ import java.util.function.Function;
 import com.apicatalog.tree.io.Tree.NodeContext;
 import com.apicatalog.tree.io.TreeEmitter;
 
+/**
+ * Emits a property tree, represented by a map with string keys, through a
+ * {@link TreeEmitter}.
+ */
 public final class PropertyTreeEmitter {
 
     private final TreeEmitter emitter;
     private final Deque<NodeContext> contexts;
 
+    /**
+     * Creates a property tree emitter backed by the specified tree emitter.
+     *
+     * @param emitter the emitter that receives the tree events
+     */
     public PropertyTreeEmitter(TreeEmitter emitter) {
         this.emitter = emitter;
         this.contexts = new ArrayDeque<>();
         this.contexts.push(NodeContext.ROOT);
     }
 
+    /**
+     * Begins a map with an unspecified dimension.
+     *
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter beginMap() {
         return beginMap(-1);
     }
 
+    /**
+     * Begins a map with the specified dimension.
+     *
+     * @param dimension the number of map entries, or {@code -1} if unknown
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter beginMap(int dimension) {
         emitter.beginMap(contexts.peek(), dimension);
         contexts.push(NodeContext.FIRST_ENTRY_KEY);
         return this;
     }
 
+    /**
+     * Begins a nested map as the value associated with the specified key.
+     *
+     * @param key the property key
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context does not accept a map
+     *                               key
+     */
     public PropertyTreeEmitter beginMap(String key) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
@@ -38,6 +66,12 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Ends the current map.
+     *
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context is not inside a map
+     */
     public PropertyTreeEmitter endMap() {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
@@ -54,6 +88,16 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a string property by mapping the supplied object to a string. The
+     * property is omitted if the object or mapped value is {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a string
+     * @return this property tree emitter
+     */
     public <T> PropertyTreeEmitter entry(String key, T object, Function<T, String> map) {
         if (object == null) {
             return this;
@@ -66,6 +110,14 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a string-valued property. The property is omitted if the value is
+     * {@code null}.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter entry(String key, String value) {
         if (value == null) {
             return this;
@@ -76,6 +128,13 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a boolean-valued property.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter entry(String key, boolean value) {
         emitter.stringValue(contexts.pop(), key);
         emitter.booleanValue(NodeContext.ENTRY_VALUE, value);
@@ -83,6 +142,13 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a numeric property with a {@code long} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter entry(String key, long value) {
         emitter.stringValue(contexts.pop(), key);
         emitter.numericValue(NodeContext.ENTRY_VALUE, value);
@@ -90,16 +156,35 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Begins a sequence with an unspecified dimension.
+     *
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter beginSequence() {
         return beginSequence(-1);
     }
 
+    /**
+     * Begins a sequence with the specified dimension.
+     *
+     * @param dimension the number of elements, or {@code -1} if unknown
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter beginSequence(int dimension) {
         emitter.beginSequence(contexts.peek(), dimension);
         contexts.push(NodeContext.FIRST_ELEMENT);
         return this;
     }
 
+    /**
+     * Begins a nested sequence as the value associated with the specified key.
+     *
+     * @param key the property key
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context does not accept a map
+     *                               key
+     */
     public PropertyTreeEmitter beginSequence(String key) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
@@ -110,6 +195,12 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Ends the current sequence.
+     *
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context is not inside a sequence
+     */
     public PropertyTreeEmitter endSequence() {
         if (NodeContext.ELEMENT != contexts.peek() && NodeContext.FIRST_ELEMENT != contexts.peek()) {
             throw new IllegalStateException();
@@ -126,6 +217,12 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a string element in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter element(String element) {
         emitter.stringValue(contexts.peek(), element);
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
@@ -135,6 +232,12 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a numeric element with a {@code long} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter element(long element) {
         emitter.numericValue(contexts.peek(), element);
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
@@ -144,6 +247,12 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a boolean element in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
     public PropertyTreeEmitter element(boolean element) {
         emitter.booleanValue(contexts.peek(), element);
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {

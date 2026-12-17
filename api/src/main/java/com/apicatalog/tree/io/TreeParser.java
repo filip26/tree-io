@@ -19,9 +19,13 @@ import com.apicatalog.tree.io.Tree.EventConsumer;
 public interface TreeParser extends TreeCursor {
 
     /**
-     * 
-     * @param consumer
-     * @return
+     * Parses the input stream and forwards each event to the supplied consumer.
+     * Parsing stops when the end of the input is reached or the consumer rejects an
+     * event.
+     *
+     * @param consumer the consumer receiving parsed events and their cursor
+     * @return {@code true} if parsing reaches the end of the input; {@code false}
+     *         if the consumer stops parsing
      * @throws UncheckedIOException if an I/O error occurs during parsing.
      */
     default boolean parse(EventConsumer consumer) throws UncheckedIOException {

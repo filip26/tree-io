@@ -33,11 +33,13 @@ import com.apicatalog.tree.io.Tree.NodeContext;
 public interface TreeEmitter {
 
     /**
-     * 
-     * @param event
-     * @param cursor
-     * @return
-     * @throws UncheckedIOException if an I/O error occurs during serialization.
+     * Accepts a tree event and delegates it to the corresponding emitter method.
+     *
+     * @param event  the event describing the operation to perform
+     * @param cursor the cursor providing the current node's data and context
+     * @return {@code true} when the event has been processed
+     * @throws IllegalArgumentException if the event or node type is unsupported
+     * @throws UncheckedIOException     if an I/O error occurs during serialization.
      */
     default boolean accept(Event event, TreeCursor cursor) {
         switch (event) {
@@ -125,6 +127,7 @@ public interface TreeEmitter {
      */
     default void numberValue(NodeContext context, Number value) {
         switch (value) {
+        case Byte b -> numericValue(context, b);
         case Short s -> numericValue(context, s);
         case Integer i -> numericValue(context, i);
         case Long l -> numericValue(context, l);
@@ -151,7 +154,7 @@ public interface TreeEmitter {
      * @throws IllegalStateException
      */
     default void numericValue(NodeContext context, int value) {
-        numericValue(context, (long)value);
+        numericValue(context, (long) value);
     }
 
     /**
@@ -188,7 +191,7 @@ public interface TreeEmitter {
      * @throws IllegalStateException
      */
     default void numericValue(NodeContext context, float value) {
-        numericValue(context, (double)value);
+        numericValue(context, (double) value);
     }
 
     /**

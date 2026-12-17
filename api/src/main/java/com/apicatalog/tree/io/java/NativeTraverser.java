@@ -51,14 +51,35 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
     private NodeContext currentNodeContext;
     private int currentNodeDimension;
 
+    /**
+     * Creates a traverser for the specified node.
+     *
+     * @param node the root node to traverse
+     */
     public NativeTraverser(Object node) {
         this(node, new ArrayDeque<>(), null);
     }
 
+    /**
+     * Creates a traverser for the specified node using the given map-entry
+     * comparator.
+     *
+     * @param node            the root node to traverse
+     * @param entryComparator the comparator used to order map entries, or
+     *                        {@code null} to preserve the map's iteration order
+     */
     public NativeTraverser(Object node, Comparator<Entry<?, ?>> entryComparator) {
         this(node, new ArrayDeque<>(), entryComparator);
     }
 
+    /**
+     * Creates a traverser with the specified traversal stack and entry comparator.
+     *
+     * @param node            the root node to traverse
+     * @param stack           the stack used to maintain traversal state
+     * @param entryComparator the comparator used to order map entries, or
+     *                        {@code null}
+     */
     private NativeTraverser(Object node, Deque<Object> stack, Comparator<Entry<?, ?>> entryComparator) {
         this.stack = stack;
         this.entryComparator = entryComparator;
@@ -141,8 +162,10 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
 
                     } else if (currentNode != null && currentNode.getClass().isArray() && currentNode.getClass().getComponentType().isPrimitive()) {
                         currentNodeType = NodeType.SEQUENCE;
+
+                    } else {
+                        throw new IllegalStateException();
                     }
-                    throw new IllegalStateException();
                 }
                 }
                 currentNodeContext = (NodeContext) stack.pop();
@@ -282,6 +305,11 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         };
     }
 
+    /**
+     * Resets the traverser to start a new traversal from the specified node.
+     *
+     * @param node the root node of the new traversal
+     */
     public void reset(Object node) {
         this.stack.clear();
         this.stack.push(node);
@@ -302,7 +330,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
      * will not process the children of nodes at that depth.
      *
      * @param maxDepth the maximum depth, or {@link #UNLIMITED_DEPTH} for no limit.
-     * @return
+     * @return this traverser
      */
     public NativeTraverser maxDepth(int maxDepth) {
         this.maxDepth = maxDepth;
@@ -324,7 +352,7 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
      *
      * @param maxVisitedNodes the maximum number of nodes, or
      *                        {@link #UNLIMITED_NODES} for no limit.
-     * @return
+     * @return this traverser
      */
     public NativeTraverser maxVisited(int maxVisitedNodes) {
         this.maxVisited = maxVisitedNodes;
@@ -341,6 +369,11 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         return maxVisited;
     }
 
+    /**
+     * Gets the node associated with the current traversal event.
+     *
+     * @return the current node
+     */
     public Object node() {
         return currentNode;
     }
@@ -375,16 +408,37 @@ public final class NativeTraverser implements TreeTraverser<Object>, TreeProcess
         return currentNodeDimension;
     }
 
-    @Override
-    public void comparator(Comparator<Entry<?, ?>> entryComparator) {
+    /**
+     * Sets the comparator used to order map entries during traversal.
+     *
+     * @param entryComparator the entry comparator, or {@code null} to use the map's
+     *                        iteration order
+     * @return this traverser
+     */
+    public NativeTraverser comparator(Comparator<Entry<?, ?>> entryComparator) {
         this.entryComparator = entryComparator;
+        return this;
     }
 
+    /**
+     * Configures map entries to be traversed in lexical order of their keys, using
+     * their string representations.
+     *
+     * @return this traverser
+     */
     public NativeTraverser orderKeysLexically() {
         this.entryComparator = NativeTraverser::compareKeysLexically;
         return this;
     }
 
+    /**
+     * Compares two map entries by the string representations of their keys.
+     *
+     * @param a the first entry
+     * @param b the second entry
+     * @return a negative value, zero, or a positive value as the first key
+     *         precedes, equals, or follows the second key lexically
+     */
     public static int compareKeysLexically(Entry<?, ?> a, Entry<?, ?> b) {
         return Objects.toString(a.getKey()).compareTo(Objects.toString(b.getKey()));
     }
