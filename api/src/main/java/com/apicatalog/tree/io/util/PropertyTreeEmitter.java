@@ -1,5 +1,7 @@
 package com.apicatalog.tree.io.util;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Function;
@@ -57,12 +59,25 @@ public final class PropertyTreeEmitter {
      *                               key
      */
     public PropertyTreeEmitter beginMap(String key) {
+        return beginMap(-1);
+    }
+
+    /**
+     * Begins a nested map as the value associated with the specified key.
+     *
+     * @param key       the property key
+     * @param dimension the number of map entries, or {@code -1} if unknown
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context does not accept a map
+     *                               key
+     */
+    public PropertyTreeEmitter beginMap(String key, int dimension) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
         }
         emitter.stringValue(contexts.pop(), key);
         contexts.push(NodeContext.ENTRY_VALUE);
-        beginMap();
+        beginMap(dimension);
         return this;
     }
 
@@ -143,6 +158,20 @@ public final class PropertyTreeEmitter {
     }
 
     /**
+     * Emits a numeric property with a {@code int} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter entry(String key, int value) {
+        emitter.stringValue(contexts.pop(), key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
+        contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+    
+    /**
      * Emits a numeric property with a {@code long} value.
      *
      * @param key   the property key
@@ -156,6 +185,63 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    
+    /**
+     * Emits a numeric property with a {@link BigInteger} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter entry(String key, BigInteger value) {
+        emitter.stringValue(contexts.pop(), key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
+        contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+
+    /**
+     * Emits a numeric property with a {@code float} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter entry(String key, float value) {
+        emitter.stringValue(contexts.pop(), key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
+        contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+    
+    /**
+     * Emits a numeric property with a {@code double} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter entry(String key, double value) {
+        emitter.stringValue(contexts.pop(), key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
+        contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+    
+    /**
+     * Emits a numeric property with a {@link BigDecimal} value.
+     *
+     * @param key   the property key
+     * @param value the property value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter entry(String key, BigDecimal value) {
+        emitter.stringValue(contexts.pop(), key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
+        contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+    
     /**
      * Begins a sequence with an unspecified dimension.
      *
@@ -186,12 +272,25 @@ public final class PropertyTreeEmitter {
      *                               key
      */
     public PropertyTreeEmitter beginSequence(String key) {
+        return beginSequence(key, -1);
+    }
+
+    /**
+     * Begins a nested sequence as the value associated with the specified key.
+     *
+     * @param key       the property key
+     * @param dimension the number of elements, or {@code -1} if unknown
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context does not accept a map
+     *                               key
+     */
+    public PropertyTreeEmitter beginSequence(String key, int dimension) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
         }
         emitter.stringValue(contexts.pop(), key);
         contexts.push(NodeContext.ENTRY_VALUE);
-        beginSequence();
+        beginSequence(dimension);
         return this;
     }
 
@@ -233,12 +332,87 @@ public final class PropertyTreeEmitter {
     }
 
     /**
+     * Emits a numeric element with a {@code int} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter element(int element) {
+        emitter.numericValue(contexts.peek(), element);
+        if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+    
+    /**
      * Emits a numeric element with a {@code long} value in the current sequence.
      *
      * @param element the element value
      * @return this property tree emitter
      */
     public PropertyTreeEmitter element(long element) {
+        emitter.numericValue(contexts.peek(), element);
+        if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+    
+    /**
+     * Emits a numeric element with a {@link BigInteger} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter element(BigInteger element) {
+        emitter.numericValue(contexts.peek(), element);
+        if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+
+    /**
+     * Emits a numeric element with a {@code float} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter element(float element) {
+        emitter.numericValue(contexts.peek(), element);
+        if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+
+    /**
+     * Emits a numeric element with a {@code double} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter element(double element) {
+        emitter.numericValue(contexts.peek(), element);
+        if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+
+    /**
+     * Emits a numeric element with a {@link BigDecimal} value in the current sequence.
+     *
+     * @param element the element value
+     * @return this property tree emitter
+     */
+    public PropertyTreeEmitter element(BigDecimal element) {
         emitter.numericValue(contexts.peek(), element);
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
             contexts.pop();
