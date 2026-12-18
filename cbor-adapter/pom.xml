@@ -29,8 +29,8 @@
 
     <name>Tree I/O - CBOR</name>
     <description>
-        Adapter implementation for CBOR data, providing tree access via Tree I/O
-        API.
+        A CBOR adapter for reading, writing, and processing heterogeneous
+        hierarchical value trees through the Tree I/O API.
     </description>
 
     <licenses>

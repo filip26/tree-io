@@ -30,9 +30,10 @@
     <name>Tree I/O - Gson</name>
 
     <description>
-        Adapter implementation for Google Gson, providing tree access via the
-        Tree I/O API.
+        A Google Gson adapter for reading, writing, and processing heterogeneous
+        hierarchical value trees through the Tree I/O API.
     </description>
+
     <licenses>
         <license>
             <name>Apache License, Version 2.0</name>

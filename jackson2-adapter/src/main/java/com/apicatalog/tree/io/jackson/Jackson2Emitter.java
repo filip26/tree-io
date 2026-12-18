@@ -5,6 +5,7 @@ import java.io.Flushable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
@@ -44,6 +45,10 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
 
     public static Jackson2Emitter newEmitter(OutputStream os, JsonFactory factory) throws IOException {
         return new Jackson2Emitter(factory.createGenerator(os));
+    }
+
+    public static Jackson2Emitter newEmitter(Writer writer, JsonFactory factory) throws IOException {
+        return new Jackson2Emitter(factory.createGenerator(writer));
     }
 
     @Override

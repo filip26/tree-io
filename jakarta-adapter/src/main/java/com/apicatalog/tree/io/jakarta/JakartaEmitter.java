@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.Flushable;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.function.Function;
@@ -34,10 +35,10 @@ import jakarta.json.stream.JsonGeneratorFactory;
  * (e.g., for Base64) is supplied during construction.
  * </p>
  */
-public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
+public final class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
 
-    protected final JsonGenerator writer;
-    protected final Function<byte[], String> encoder;
+    private final JsonGenerator writer;
+    private final Function<byte[], String> encoder;
 
     /**
      * Constructs a new writer that will output to the given {@link JsonGenerator}.
@@ -67,6 +68,10 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
 
     public static JakartaEmitter newEmitter(OutputStream os, JsonGeneratorFactory factory) {
         return new JakartaEmitter(factory.createGenerator(os));
+    }
+
+    public static JakartaEmitter newEmitter(Writer writer, JsonGeneratorFactory factory) {
+        return new JakartaEmitter(factory.createGenerator(writer));
     }
 
     @Override
@@ -240,6 +245,13 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
         writer.writeEnd();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Writes a JSON end-array token ({@code ']'}).
+     * </p>
+     * 
+     */
     @Override
     public void endSequence(NodeContext context) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {

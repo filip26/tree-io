@@ -28,11 +28,11 @@
     </properties>
 
     <name>Tree I/O - Jackson 2</name>
-
     <description>
-        Adapter implementation for the Jackson 2, providing tree access via the
-        Tree I/O API.
+        A Jackson 2 adapter for reading, writing, and processing heterogeneous
+        hierarchical value trees through the Tree I/O API.
     </description>
+
     <licenses>
         <license>
             <name>Apache License, Version 2.0</name>
