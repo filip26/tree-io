@@ -2,7 +2,9 @@
 
 **Uniform, event-based API for processing heterogeneous hierarchical data structures across different formats and libraries.**
 
-**tree-io** [tri-yo]  provides a consistent and lightweight abstraction for working with heterogeneous hierarchical data structures.  It is format-agnostic (JSON, YAML, CBOR, …) and library-agnostic,  allowing you to read, manipulate, and write trees uniformly without depending on a specific parser or generator. Tree I/O uses structural event streams as a common representation, separating tree processing from the underlying data model or serialization library.
+**tree-io** [tri-yo]  provides a consistent and lightweight abstraction for working with heterogeneous hierarchical data structures.  It is format-agnostic (JSON, YAML, CBOR, …) and library-agnostic,  allowing you to read, manipulate, and write trees uniformly without depending on a specific parser or generator. 
+
+Tree I/O uses structural event streams as a common representation, separating tree processing from the underlying data model or serialization library.
 
 ## ✨ Features
 
