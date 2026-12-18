@@ -411,24 +411,35 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         }
     }
 
+    /**
+     * Closes the underlying output stream.
+     *
+     * @throws IOException if an I/O error occurs while closing the stream
+     */
     @Override
     public void close() throws IOException {
         os.close();
     }
 
+    /**
+     * Flushes the underlying output stream.
+     *
+     * @throws IOException if an I/O error occurs while flushing the stream
+     */
     @Override
     public void flush() throws IOException {
         os.flush();
     }
 
     /**
-     * Encodes a signed {@link BigInteger} as a CBOR integer or tagged bignum (tag 2
-     * for unsigned, tag 3 for negative).
+     * Encodes an integer magnitude as a CBOR integer or tagged bignum. Values with
+     * a bit length of at most 64 are encoded using major type 0 or 1; larger values
+     * are encoded as byte strings preceded by tag 2 or 3.
      *
      * @param context    the node context for the emitted value
-     * @param isNegative {@code true} to encode as a negative integer or tag 3
-     *                   bignum, {@code false} for unsigned or tag 2 bignum
-     * @param value      the magnitude to encode
+     * @param isNegative {@code true} to encode a negative integer, {@code false} to
+     *                   encode a non-negative integer
+     * @param value      the non-negative magnitude to encode
      * @throws UncheckedIOException if an I/O error occurs while writing to the
      *                              stream
      */
@@ -494,11 +505,25 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         writeUint64(number);
     }
 
+    /**
+     * Writes an unsigned 16-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint16 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint16(int uint16) throws IOException {
         os.write((uint16 >>> 8) & 0xFF);
         os.write(uint16 & 0xFF);
     }
 
+    /**
+     * Writes an unsigned 32-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint32 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint32(int uint32) throws IOException {
         os.write((int) ((uint32 >>> 24) & 0xFF));
         os.write((int) ((uint32 >>> 16) & 0xFF));
@@ -506,6 +531,13 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         os.write((int) (uint32 & 0xFF));
     }
 
+    /**
+     * Writes an unsigned 64-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint64 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint64(long uint64) throws IOException {
         os.write((int) ((uint64 >>> 56) & 0xFF));
         os.write((int) ((uint64 >>> 48) & 0xFF));
@@ -517,6 +549,14 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         os.write((int) (uint64 & 0xFF));
     }
 
+    /**
+     * Returns the unsigned, big-endian byte representation of a non-negative
+     * integer. Removes the leading sign byte if {@link BigInteger#toByteArray()}
+     * includes one.
+     *
+     * @param value the non-negative integer
+     * @return the unsigned, big-endian byte representation
+     */
     private static byte[] unsignedMagnitude(BigInteger value) {
         byte[] bytes = value.toByteArray();
 

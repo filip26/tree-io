@@ -173,10 +173,9 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
      * Clears any configured map size limit so indefinite or arbitrary-sized maps
      * are allowed.
      *
-     * @param enable flag indicating map size allowance
      * @return this parser instance
      */
-    public CborParser enableInfiniteMaps(boolean enable) {
+    public CborParser enableInfiniteMaps() {
         this.maxMapSize = -1;
         return this;
     }
@@ -185,10 +184,9 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
      * Clears any configured array length limit so indefinite or arbitrary-length
      * arrays are allowed.
      *
-     * @param enable flag indicating array length allowance
      * @return this parser instance
      */
-    public CborParser enableInfiniteArrays(boolean enable) {
+    public CborParser enableInfiniteArrays() {
         this.maxArrayLength = -1;
         return this;
     }
@@ -252,6 +250,20 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         return nextEvent();
     }
 
+    /**
+     * Parses the next CBOR data item and converts it into a tree event. Uses the
+     * structure stack to track nested maps and arrays and emits their end events
+     * when their declared dimensions are reached or an indefinite-length
+     * container's break marker is encountered.
+     *
+     * @return the next tree event, or {@code null} when the root stream ends
+     * @throws UncheckedIOException     if an I/O error occurs while reading from
+     *                                  the stream
+     * @throws IllegalArgumentException if malformed or unsupported CBOR data is
+     *                                  encountered
+     * @throws IllegalStateException    if a configured size or tag limit is
+     *                                  exceeded
+     */
     private Event nextEvent() {
 
         // Fire end events for map and sequence when completed
@@ -458,7 +470,14 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
     }
 
-    // a decimal fraction (RFC 8949, Section 3.4.4).
+    /**
+     * Parses a CBOR decimal fraction (tag 4) represented by a two-element array
+     * containing its exponent and mantissa.
+     *
+     * @return {@link Event#SCALAR} containing the parsed {@link BigDecimal}
+     * @throws IllegalArgumentException if the tagged value does not contain the
+     *                                  expected array or numeric components
+     */
     private Event parseBigDecimal() {
 
         if (nextEvent() != Event.BEGIN_SEQUENCE && dimension() != 2) {
@@ -488,10 +507,28 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         throw new IllegalArgumentException();
     }
 
+    /**
+     * Constructs a decimal value from its exponent and mantissa.
+     *
+     * @param exponent the decimal exponent
+     * @param mantissa the unscaled integer value
+     * @return the decimal value represented by the exponent and mantissa
+     * @throws IllegalArgumentException if either component has an unsupported type
+     */
     private static BigDecimal toBigDecimal(Number exponent, Number mantisa) {
         return new BigDecimal(toBigInteger(mantisa), toScale(exponent));
     }
 
+    /**
+     * Converts a CBOR decimal fraction exponent to a {@link BigDecimal} scale by
+     * negating its value.
+     *
+     * @param exponent the decimal fraction exponent
+     * @return the corresponding decimal scale
+     * @throws ArithmeticException      if the exponent cannot be represented as an
+     *                                  {@code int}
+     * @throws IllegalArgumentException if the exponent has an unsupported type
+     */
     private static int toScale(Number exponent) {
         return Math.toIntExact(
                 Math.negateExact(
@@ -503,6 +540,13 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
                         }));
     }
 
+    /**
+     * Converts a supported integral number to a {@link BigInteger}.
+     *
+     * @param value the integral number to convert
+     * @return the corresponding {@link BigInteger}
+     * @throws IllegalArgumentException if the value has an unsupported type
+     */
     private static BigInteger toBigInteger(Number value) {
         return switch (value) {
         case Integer i -> BigInteger.valueOf(i.longValue());
@@ -656,6 +700,10 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
         }
     }
 
+    /**
+     * Tracks the type, declared dimension, and number of processed items in a CBOR
+     * map or array.
+     */
     private static class Structure {
         final NodeType type;
         final long dimension;
@@ -668,6 +716,11 @@ public final class CborParser implements TreeParser, TreeProcessor, Closeable {
             this.counter = 0;
         }
 
+        /**
+         * Increments the number of processed nodes in this structure.
+         *
+         * @throws IllegalStateException if the structure is already complete
+         */
         void plusOne() {
             if (isComplete()) {
                 throw new IllegalStateException();
