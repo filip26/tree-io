@@ -39,7 +39,7 @@ import com.google.gson.stream.JsonReader;
  *
  * <pre>{@code
  * Gson gson = new GsonBuilder()
- *         .setObjectToNumberStrategy(LongOrBigNumberStrategy.INSTANCE)
+ *         .setObjectToNumberStrategy(LongOrBigNumberStrategy.getInstance())
  *         .create();
  * }</pre>
  * <p>
@@ -51,13 +51,23 @@ import com.google.gson.stream.JsonReader;
 public final class LongOrBigNumberStrategy implements ToNumberStrategy {
 
     /** The shared instance; the strategy is stateless. */
-    public static final LongOrBigNumberStrategy INSTANCE = new LongOrBigNumberStrategy();
+    private static final LongOrBigNumberStrategy INSTANCE = new LongOrBigNumberStrategy();
 
     // the limits applied by Gson to BigDecimal and BigInteger values
     private static final int MAX_LENGTH = 10_000;
     private static final int MAX_SCALE = 10_000;
 
     private LongOrBigNumberStrategy() {
+        // protected
+    }
+
+    /**
+     * Returns the shared stateless instance of this strategy.
+     *
+     * @return the shared {@link LongOrBigNumberStrategy} instance
+     */
+    public static final LongOrBigNumberStrategy getInstance() {
+        return INSTANCE;
     }
 
     @Override
@@ -93,8 +103,8 @@ public final class LongOrBigNumberStrategy implements ToNumberStrategy {
     }
 
     /**
-     * Returns {@code true} if the number has neither a fraction nor an
-     * exponent, as JSON grammar defines an integer.
+     * Returns {@code true} if the number has neither a fraction nor an exponent, as
+     * JSON grammar defines an integer.
      */
     private static boolean isIntegral(String value) {
         return value.indexOf('.') < 0 && value.indexOf('e') < 0 && value.indexOf('E') < 0;
