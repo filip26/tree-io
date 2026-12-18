@@ -32,6 +32,16 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonParser.NumberType;
 
+/**
+ * A specialized parser that reads JSON documents using the Jackson 2 streaming
+ * API ({@link JsonParser}) and exposes their contents as tree processing
+ * events.
+ * <p>
+ * This class implements {@link TreeParser} and {@link TreeProcessor},
+ * maintaining the traversal context while processing the forward-only JSON
+ * token stream.
+ * </p>
+ */
 public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeable {
 
     private final JsonParser parser;
@@ -42,10 +52,22 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
 
     private Object scalar;
 
+    /**
+     * Constructs a new parser using the specified Jackson JSON parser.
+     *
+     * @param parser the Jackson JSON parser to read from
+     */
     public Jackson2Parser(final JsonParser parser) {
         this(parser, new ArrayDeque<NodeContext>());
     }
 
+    /**
+     * Constructs a new parser using the specified Jackson JSON parser and traversal
+     * context stack.
+     *
+     * @param parser   the Jackson JSON parser to read from
+     * @param contexts the stack used to maintain the current traversal context
+     */
     public Jackson2Parser(final JsonParser parser, final Deque<NodeContext> contexts) {
         this.parser = parser;
         this.contexts = contexts;
@@ -55,6 +77,14 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
         contexts.push(NodeContext.ROOT);
     }
 
+    /**
+     * Creates a new parser that reads JSON input from the specified stream.
+     *
+     * @param is      the input stream to read from
+     * @param factory the Jackson JSON factory used to create the parser
+     * @return a new JSON parser
+     * @throws IOException if the parser cannot be created
+     */
     public static Jackson2Parser newParser(InputStream is, JsonFactory factory) throws IOException {
         return new Jackson2Parser(factory.createParser(is));
     }
@@ -64,6 +94,22 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
         return Jackson2Adapter.FEATURES;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Advances the underlying Jackson parser to the next JSON token and translates
+     * it into a tree processing event.
+     * </p>
+     * <p>
+     * Updates the current node type, scalar value and traversal context according
+     * to the encountered token. Returns {@code null} when the end of the input is
+     * reached.
+     * </p>
+     *
+     * @throws UncheckedIOException  if an I/O error occurs while reading the JSON
+     *                               input
+     * @throws IllegalStateException if an unsupported JSON token is encountered
+     */
     @Override
     public Event next() {
 
@@ -157,16 +203,32 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @return the current scalar value as a {@link Number}
+     */
     @Override
     public Number numberValue() {
         return (Number) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @return the current scalar value as a {@link String}
+     */
     @Override
     public String stringValue() {
         return (String) scalar;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws UnsupportedOperationException always, as binary values are not
+     *                                       supported
+     */
     @Override
     public byte[] binaryValue() {
         throw new UnsupportedOperationException();
@@ -187,6 +249,11 @@ public final class Jackson2Parser implements TreeParser, TreeProcessor, Closeabl
         return Jackson2Parser.class.getSimpleName() + "[context=" + context + ", type=" + nodeType + "]";
     }
 
+    /**
+     * Closes the underlying Jackson JSON parser.
+     *
+     * @throws IOException if an I/O error occurs while closing the parser
+     */
     @Override
     public void close() throws IOException {
         parser.close();

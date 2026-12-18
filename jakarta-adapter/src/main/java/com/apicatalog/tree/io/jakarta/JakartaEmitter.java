@@ -28,7 +28,6 @@ import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
 import com.apicatalog.tree.io.TreeEmitter;
 import com.apicatalog.tree.io.TreeProcessor;
-import com.apicatalog.tree.io.java.NativeTraverser;
 
 import jakarta.json.stream.JsonGenerator;
 import jakarta.json.stream.JsonGeneratorFactory;
@@ -37,11 +36,9 @@ import jakarta.json.stream.JsonGeneratorFactory;
  * A specialized class that serializes any tree-like source to a JSON document
  * using the Jakarta JSON-P streaming API ({@link JsonGenerator}).
  * <p>
- * This class implements both {@link NativeTraverser} and {@link TreeEmitter},
- * enabling it to function as a self-contained serialization engine. It
- * traverses a source structure (via its {@code NodeVisitor} parent) and
- * consumes its own traversal events (via its {@code NodeGenerator}
- * implementation) to write directly to the provided {@code JsonGenerator}.
+ * This class implements {@link TreeEmitter} and {@link TreeProcessor}, allowing
+ * it to process tree events and write the corresponding JSON tokens directly to
+ * the provided {@code JsonGenerator}.
  * </p>
  * <p>
  * This class is stateful and intended for a single serialization task, as it
@@ -81,10 +78,25 @@ public final class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushab
         this.encoder = encoder;
     }
 
+    /**
+     * Creates a new emitter that writes JSON output to the specified output stream.
+     *
+     * @param os      the output stream to write to
+     * @param factory the Jakarta JSON generator factory
+     * @return a new JSON emitter
+     */
     public static JakartaEmitter newEmitter(OutputStream os, JsonGeneratorFactory factory) {
         return new JakartaEmitter(factory.createGenerator(os));
     }
 
+    /**
+     * Creates a new emitter that writes JSON output to the specified character
+     * writer.
+     *
+     * @param writer  the character writer to write to
+     * @param factory the Jakarta JSON generator factory
+     * @return a new JSON emitter
+     */
     public static JakartaEmitter newEmitter(Writer writer, JsonGeneratorFactory factory) {
         return new JakartaEmitter(factory.createGenerator(writer));
     }
@@ -125,8 +137,8 @@ public final class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushab
     /**
      * {@inheritDoc}
      * <p>
-     * Writes a JSON object key if the current context is a {@code PROPERTY_KEY},
-     * otherwise writes a JSON string value.
+     * Writes a JSON object key when the current context represents an entry key;
+     * otherwise, writes a JSON string value.
      * </p>
      */
     @Override
@@ -275,11 +287,21 @@ public final class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushab
         writer.writeEnd();
     }
 
+    /**
+     * Closes the underlying Jakarta JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while closing the generator
+     */
     @Override
     public void close() throws IOException {
         writer.close();
     }
 
+    /**
+     * Flushes the underlying Jakarta JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while flushing the generator
+     */
     @Override
     public void flush() throws IOException {
         writer.flush();

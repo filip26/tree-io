@@ -421,6 +421,17 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         os.flush();
     }
 
+    /**
+     * Encodes a signed {@link BigInteger} as a CBOR integer or tagged bignum (tag 2
+     * for unsigned, tag 3 for negative).
+     *
+     * @param context    the node context for the emitted value
+     * @param isNegative {@code true} to encode as a negative integer or tag 3
+     *                   bignum, {@code false} for unsigned or tag 2 bignum
+     * @param value      the magnitude to encode
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     private void bigInteger(NodeContext context, boolean isNegative, BigInteger value) {
 
         try {
@@ -444,6 +455,14 @@ public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable,
         }
     }
 
+    /**
+     * Writes a CBOR major type header and its argument using the shortest valid
+     * additional-information encoding.
+     *
+     * @param type   the shifted CBOR major type byte
+     * @param number the argument value to encode
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeMajorType(int type, long number) throws IOException {
 
         var bits = Long.SIZE - Long.numberOfLeadingZeros(number);

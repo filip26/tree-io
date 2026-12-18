@@ -35,13 +35,13 @@ import com.fasterxml.jackson.core.JsonGenerator;
  * A specialized class that serializes any tree-like source to a JSON document
  * using the Jackson 2 streaming API ({@link JsonGenerator}).
  * <p>
- * This class implements {@link TreeEmitter}, enabling it to function as a
- * self-contained serialization engine. to write directly to the provided
+ * This class implements {@link TreeEmitter} and {@link TreeProcessor}, enabling
+ * it to process tree events and write JSON tokens directly to the provided
  * {@code JsonGenerator}.
  * </p>
  * <p>
  * This class is stateful and intended for a single serialization task, as it
- * operates on a forward-only stream writer.
+ * operates on a forward-only output stream.
  * </p>
  */
 public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
@@ -58,10 +58,26 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
         this.generator = writer;
     }
 
+    /**
+     * Creates a new emitter that writes JSON output to the specified output stream.
+     *
+     * @param os      the output stream to write to
+     * @param factory the Jackson JSON factory used to create the generator
+     * @return a new JSON emitter
+     * @throws IOException if the generator cannot be created
+     */
     public static Jackson2Emitter newEmitter(OutputStream os, JsonFactory factory) throws IOException {
         return new Jackson2Emitter(factory.createGenerator(os));
     }
 
+    /**
+     * Creates a new emitter that writes JSON output to the specified writer.
+     *
+     * @param writer  the character writer to write to
+     * @param factory the Jackson JSON factory used to create the generator
+     * @return a new JSON emitter
+     * @throws IOException if the generator cannot be created
+     */
     public static Jackson2Emitter newEmitter(Writer writer, JsonFactory factory) throws IOException {
         return new Jackson2Emitter(factory.createGenerator(writer));
     }
@@ -125,6 +141,12 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
 
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Writes a JSON end-array token ({@code ']' }).
+     * </p>
+     */
     @Override
     public void endSequence(NodeContext context) {
         try {
@@ -281,11 +303,21 @@ public final class Jackson2Emitter implements TreeEmitter, TreeProcessor, Flusha
         throw new UnsupportedOperationException("JSON does not support a native binary type.");
     }
 
+    /**
+     * Closes the underlying JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while closing the generator
+     */
     @Override
     public void close() throws IOException {
         generator.close();
     }
 
+    /**
+     * Flushes the underlying JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while flushing the generator
+     */
     @Override
     public void flush() throws IOException {
         generator.flush();
