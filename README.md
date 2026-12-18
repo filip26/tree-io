@@ -1,8 +1,8 @@
 # 🌳 Tree I/O
 
-**Uniform API to read/write heterogeneous tree data models - cross-format, cross-library.**
+**Uniform, event-based API for processing heterogeneous hierarchical data structures across different formats and libraries.**
 
-**tree-io** [tri-yo]  provides a consistent and lightweight abstraction for working with heterogeneous hierarchical data structures.  It is format-agnostic (JSON, YAML, CBOR, …) and library-agnostic,  allowing you to read, manipulate, and write trees uniformly without depending on a specific parser or generator.
+**tree-io** [tri-yo]  provides a consistent and lightweight abstraction for working with heterogeneous hierarchical data structures.  It is format-agnostic (JSON, YAML, CBOR, …) and library-agnostic,  allowing you to read, manipulate, and write trees uniformly without depending on a specific parser or generator. Tree I/O uses structural event streams as a common representation, separating tree processing from the underlying data model or serialization library.
 
 ## ✨ Features
 
@@ -21,7 +21,7 @@
 - Building library-agnostic processors and pipelines
 - Manipulating heterogeneous hierarchical data in a consistent way
 
-## 🔌 Implementations of Tree I/O API
+## 🔌 API & Available Adapters
 
  Artifact               | Version | Javadoc
 -----------------------|---------|---------------
@@ -30,6 +30,8 @@
  Jackson 2 Tree Model  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-jackson2.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-jackson2) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-jackson2/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-jackson2) 
  Gson  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-gson.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-gson) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-gson/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-gson) 
  CBOR                  | [![Maven Central](https://img.shields.io/maven-central/v/com.apicatalog/tree-io-cbor.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:com.apicatalog%20AND%20a:tree-io-cbor) | [![javadoc](https://javadoc.io/badge2/com.apicatalog/tree-io-cbor/javadoc.svg)](https://javadoc.io/doc/com.apicatalog/tree-io-cbor) 
+
+Each adapter bridges the Tree I/O API with its respective tree model or data format, enabling library-independent processing and reusable event-based pipelines.
 
 ## 📦 Artifacts
 
