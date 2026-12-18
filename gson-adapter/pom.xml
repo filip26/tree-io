@@ -28,10 +28,10 @@
     </properties>
 
     <name>Tree I/O - Gson</name>
-
     <description>
-        A Google Gson adapter for reading, writing, and processing heterogeneous
-        hierarchical value trees through the Tree I/O API.
+        A Google Gson adapter implementing event-based serialization and
+        deserialization between Gson data structures and the Tree I/O
+        event model.
     </description>
 
     <licenses>

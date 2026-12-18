@@ -29,8 +29,9 @@
 
     <name>Tree I/O - Jackson 2</name>
     <description>
-        A Jackson 2 adapter for reading, writing, and processing heterogeneous
-        hierarchical value trees through the Tree I/O API.
+        A Jackson 2 adapter implementing event-based serialization and
+        deserialization between Jackson data structures and the Tree I/O event
+        model.
     </description>
 
     <licenses>

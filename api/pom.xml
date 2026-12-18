@@ -25,10 +25,9 @@
     </properties>
 
     <name>Tree I/O - API</name>
-
     <description>
-        A uniform, adaptable, and pluggable API for reading, writing, and
-        processing heterogeneous hierarchical value trees.
+        A uniform, adaptable, and pluggable API for event-based serialization
+        and deserialization of heterogeneous hierarchical trees.
     </description>
 
     <licenses>

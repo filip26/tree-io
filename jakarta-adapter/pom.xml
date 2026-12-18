@@ -29,9 +29,9 @@
 
     <name>Tree I/O - Jakarta JSON</name>
     <description>
-        A Jakarta JSON adapter for reading, writing, and processing
-        heterogeneous
-        hierarchical value trees through the Tree I/O API.
+        A Jakarta JSON adapter implementing event-based serialization and
+        deserialization between Jakarta JSON data structures and the Tree I/O
+        event model.
     </description>
 
     <licenses>
