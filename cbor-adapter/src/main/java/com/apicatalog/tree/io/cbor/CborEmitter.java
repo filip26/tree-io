@@ -1,3 +1,18 @@
+/*
+ * Copyright 2025-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package com.apicatalog.tree.io.cbor;
 
 import java.io.Closeable;
@@ -24,7 +39,7 @@ import co.nstant.in.cbor.model.MajorType;
  * Emits tree events as Concise Binary Object Representation (CBOR) data items
  * to an underlying {@link OutputStream}.
  */
-public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
+public final class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
 
     private enum Structure {
         FINITE_MAP,
@@ -396,16 +411,38 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Closes the underlying output stream.
+     *
+     * @throws IOException if an I/O error occurs while closing the stream
+     */
     @Override
     public void close() throws IOException {
         os.close();
     }
 
+    /**
+     * Flushes the underlying output stream.
+     *
+     * @throws IOException if an I/O error occurs while flushing the stream
+     */
     @Override
     public void flush() throws IOException {
         os.flush();
     }
 
+    /**
+     * Encodes an integer magnitude as a CBOR integer or tagged bignum. Values with
+     * a bit length of at most 64 are encoded using major type 0 or 1; larger values
+     * are encoded as byte strings preceded by tag 2 or 3.
+     *
+     * @param context    the node context for the emitted value
+     * @param isNegative {@code true} to encode a negative integer, {@code false} to
+     *                   encode a non-negative integer
+     * @param value      the non-negative magnitude to encode
+     * @throws UncheckedIOException if an I/O error occurs while writing to the
+     *                              stream
+     */
     private void bigInteger(NodeContext context, boolean isNegative, BigInteger value) {
 
         try {
@@ -429,6 +466,14 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         }
     }
 
+    /**
+     * Writes a CBOR major type header and its argument using the shortest valid
+     * additional-information encoding.
+     *
+     * @param type   the shifted CBOR major type byte
+     * @param number the argument value to encode
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeMajorType(int type, long number) throws IOException {
 
         var bits = Long.SIZE - Long.numberOfLeadingZeros(number);
@@ -460,11 +505,25 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         writeUint64(number);
     }
 
+    /**
+     * Writes an unsigned 16-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint16 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint16(int uint16) throws IOException {
         os.write((uint16 >>> 8) & 0xFF);
         os.write(uint16 & 0xFF);
     }
 
+    /**
+     * Writes an unsigned 32-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint32 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint32(int uint32) throws IOException {
         os.write((int) ((uint32 >>> 24) & 0xFF));
         os.write((int) ((uint32 >>> 16) & 0xFF));
@@ -472,6 +531,13 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.write((int) (uint32 & 0xFF));
     }
 
+    /**
+     * Writes an unsigned 64-bit integer to the output stream in big-endian byte
+     * order.
+     *
+     * @param uint64 the integer value to write
+     * @throws IOException if an I/O error occurs while writing to the stream
+     */
     private void writeUint64(long uint64) throws IOException {
         os.write((int) ((uint64 >>> 56) & 0xFF));
         os.write((int) ((uint64 >>> 48) & 0xFF));
@@ -483,6 +549,14 @@ public class CborEmitter implements TreeEmitter, TreeProcessor, Flushable, Close
         os.write((int) (uint64 & 0xFF));
     }
 
+    /**
+     * Returns the unsigned, big-endian byte representation of a non-negative
+     * integer. Removes the leading sign byte if {@link BigInteger#toByteArray()}
+     * includes one.
+     *
+     * @param value the non-negative integer
+     * @return the unsigned, big-endian byte representation
+     */
     private static byte[] unsignedMagnitude(BigInteger value) {
         byte[] bytes = value.toByteArray();
 

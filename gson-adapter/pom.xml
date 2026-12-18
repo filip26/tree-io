@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.apicatalog</groupId>
     <artifactId>tree-io-gson</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
     <url>https://github.com/filip26/tree-io</url>
     <scm>
@@ -28,11 +28,12 @@
     </properties>
 
     <name>Tree I/O - Gson</name>
-
     <description>
-        Adapter implementation for Google Gson, providing tree access via the
-        Tree I/O API.
+        A Google Gson adapter implementing event-based serialization and
+        deserialization between Gson data structures and the Tree I/O
+        event model.
     </description>
+
     <licenses>
         <license>
             <name>Apache License, Version 2.0</name>
@@ -55,13 +56,13 @@
         </developer>
     </developers>
 
-    <inceptionYear>2025</inceptionYear>
+    <inceptionYear>2026</inceptionYear>
 
     <dependencies>
         <dependency>
             <groupId>com.apicatalog</groupId>
             <artifactId>tree-io-api</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <version>1.0.0</version>
         </dependency>
 
         <dependency>

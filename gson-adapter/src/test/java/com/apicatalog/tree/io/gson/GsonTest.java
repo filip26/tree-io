@@ -22,8 +22,8 @@ import com.google.gson.GsonBuilder;
 
 class GsonTest {
 
-    final static Gson GSON = new GsonBuilder()
-            .setObjectToNumberStrategy(LongOrBigNumberStrategy.INSTANCE)
+    static final Gson GSON = new GsonBuilder()
+            .setObjectToNumberStrategy(LongOrBigNumberStrategy.getInstance())
             .serializeNulls()
             .disableHtmlEscaping()
             .create();

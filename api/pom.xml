@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.apicatalog</groupId>
     <artifactId>tree-io-api</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
     <url>https://github.com/filip26/tree-io</url>
     <scm>
@@ -25,10 +25,9 @@
     </properties>
 
     <name>Tree I/O - API</name>
-
     <description>
-        A uniform, adaptable, and pluggable API for reading, writing, and
-        processing heterogeneous hierarchical value trees.
+        A uniform, adaptable, and pluggable API for event-based serialization
+        and deserialization of heterogeneous hierarchical trees.
     </description>
 
     <licenses>
@@ -46,7 +45,7 @@
     <developers>
         <developer>
             <id>filip26</id>
-            <name>Filip Kolarik</name>
+            <name>Filip Kolařík</name>
             <email>filip26@gmail.com</email>
             <roles>
                 <role>author</role>

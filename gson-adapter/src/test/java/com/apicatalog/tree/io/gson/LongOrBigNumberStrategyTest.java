@@ -20,7 +20,7 @@ import com.google.gson.stream.JsonReader;
 class LongOrBigNumberStrategyTest {
 
     final static Gson GSON = new GsonBuilder()
-            .setObjectToNumberStrategy(LongOrBigNumberStrategy.INSTANCE)
+            .setObjectToNumberStrategy(LongOrBigNumberStrategy.getInstance())
             .create();
 
     @Test
@@ -78,6 +78,6 @@ class LongOrBigNumberStrategyTest {
         // JsonReader reads number literals over its buffer size as strings, so
         // the limit applies to quoted values, e.g. for a Number field
         var reader = new JsonReader(new StringReader('"' + "1".repeat(10_001) + '"'));
-        assertThrows(JsonParseException.class, () -> LongOrBigNumberStrategy.INSTANCE.readNumber(reader));
+        assertThrows(JsonParseException.class, () -> LongOrBigNumberStrategy.getInstance().readNumber(reader));
     }
 }

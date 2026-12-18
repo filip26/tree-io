@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.apicatalog</groupId>
     <artifactId>tree-io-cbor</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
     <url>https://github.com/filip26/tree-io</url>
     <scm>
@@ -29,8 +29,8 @@
 
     <name>Tree I/O - CBOR</name>
     <description>
-        Adapter implementation for CBOR data, providing tree access via Tree I/O
-        API.
+        A CBOR adapter implementing event-based serialization and
+        deserialization between CBOR data and the Tree I/O event model.
     </description>
 
     <licenses>
@@ -48,7 +48,7 @@
     <developers>
         <developer>
             <id>filip26</id>
-            <name>Filip Kolarik</name>
+            <name>Filip Kolařík</name>
             <email>filip26@gmail.com</email>
             <roles>
                 <role>author</role>
@@ -62,7 +62,7 @@
         <dependency>
             <groupId>com.apicatalog</groupId>
             <artifactId>tree-io-api</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <version>1.0.0</version>
         </dependency>
 
         <dependency>

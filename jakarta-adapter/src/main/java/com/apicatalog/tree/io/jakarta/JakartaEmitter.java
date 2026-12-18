@@ -1,9 +1,25 @@
+/*
+ * Copyright 2025-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package com.apicatalog.tree.io.jakarta;
 
 import java.io.Closeable;
 import java.io.Flushable;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.function.Function;
@@ -12,7 +28,6 @@ import com.apicatalog.tree.io.Tree.Features;
 import com.apicatalog.tree.io.Tree.NodeContext;
 import com.apicatalog.tree.io.TreeEmitter;
 import com.apicatalog.tree.io.TreeProcessor;
-import com.apicatalog.tree.io.java.NativeTraverser;
 
 import jakarta.json.stream.JsonGenerator;
 import jakarta.json.stream.JsonGeneratorFactory;
@@ -21,11 +36,9 @@ import jakarta.json.stream.JsonGeneratorFactory;
  * A specialized class that serializes any tree-like source to a JSON document
  * using the Jakarta JSON-P streaming API ({@link JsonGenerator}).
  * <p>
- * This class implements both {@link NativeTraverser} and {@link TreeEmitter},
- * enabling it to function as a self-contained serialization engine. It
- * traverses a source structure (via its {@code NodeVisitor} parent) and
- * consumes its own traversal events (via its {@code NodeGenerator}
- * implementation) to write directly to the provided {@code JsonGenerator}.
+ * This class implements {@link TreeEmitter} and {@link TreeProcessor}, allowing
+ * it to process tree events and write the corresponding JSON tokens directly to
+ * the provided {@code JsonGenerator}.
  * </p>
  * <p>
  * This class is stateful and intended for a single serialization task, as it
@@ -34,10 +47,10 @@ import jakarta.json.stream.JsonGeneratorFactory;
  * (e.g., for Base64) is supplied during construction.
  * </p>
  */
-public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
+public final class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Closeable {
 
-    protected final JsonGenerator writer;
-    protected final Function<byte[], String> encoder;
+    private final JsonGenerator writer;
+    private final Function<byte[], String> encoder;
 
     /**
      * Constructs a new writer that will output to the given {@link JsonGenerator}.
@@ -65,8 +78,27 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
         this.encoder = encoder;
     }
 
+    /**
+     * Creates a new emitter that writes JSON output to the specified output stream.
+     *
+     * @param os      the output stream to write to
+     * @param factory the Jakarta JSON generator factory
+     * @return a new JSON emitter
+     */
     public static JakartaEmitter newEmitter(OutputStream os, JsonGeneratorFactory factory) {
         return new JakartaEmitter(factory.createGenerator(os));
+    }
+
+    /**
+     * Creates a new emitter that writes JSON output to the specified character
+     * writer.
+     *
+     * @param writer  the character writer to write to
+     * @param factory the Jakarta JSON generator factory
+     * @return a new JSON emitter
+     */
+    public static JakartaEmitter newEmitter(Writer writer, JsonGeneratorFactory factory) {
+        return new JakartaEmitter(factory.createGenerator(writer));
     }
 
     @Override
@@ -105,8 +137,8 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
     /**
      * {@inheritDoc}
      * <p>
-     * Writes a JSON object key if the current context is a {@code PROPERTY_KEY},
-     * otherwise writes a JSON string value.
+     * Writes a JSON object key when the current context represents an entry key;
+     * otherwise, writes a JSON string value.
      * </p>
      */
     @Override
@@ -240,6 +272,13 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
         writer.writeEnd();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Writes a JSON end-array token ({@code ']'}).
+     * </p>
+     * 
+     */
     @Override
     public void endSequence(NodeContext context) {
         if (context == NodeContext.ENTRY_KEY || context == NodeContext.FIRST_ENTRY_KEY) {
@@ -248,11 +287,21 @@ public class JakartaEmitter implements TreeEmitter, TreeProcessor, Flushable, Cl
         writer.writeEnd();
     }
 
+    /**
+     * Closes the underlying Jakarta JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while closing the generator
+     */
     @Override
     public void close() throws IOException {
         writer.close();
     }
 
+    /**
+     * Flushes the underlying Jakarta JSON generator.
+     *
+     * @throws IOException if an I/O error occurs while flushing the generator
+     */
     @Override
     public void flush() throws IOException {
         writer.flush();
