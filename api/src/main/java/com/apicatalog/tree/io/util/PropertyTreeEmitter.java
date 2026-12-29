@@ -142,7 +142,7 @@ public final class PropertyTreeEmitter {
 
     /**
      * Emits a string-valued property. The property is omitted if the value is
-     * {@code null}.
+     * {@code null}. Use {@link #nullEntry(String)} to emit an explicit null.
      *
      * @param key   the property key
      * @param value the property value
@@ -155,6 +155,33 @@ public final class PropertyTreeEmitter {
         emitter.stringValue(contexts.pop(), key);
         emitter.stringValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
+        return this;
+    }
+
+    /**
+     * Emits a property with an explicit {@code null} value. Unlike
+     * {@link #entry(String, String)} with a {@code null} value, this method
+     * forwards the key and a null event to the underlying emitter.
+     *
+     * @param key the non-null property key
+     * @return this property tree emitter
+     * @throws IllegalArgumentException if the key is {@code null}
+     * @throws IllegalStateException if the current context does not accept a map key
+     */
+    public PropertyTreeEmitter nullEntry(String key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Property key must not be null.");
+        }
+        var context = contexts.peek();
+        if (context != NodeContext.FIRST_ENTRY_KEY && context != NodeContext.ENTRY_KEY) {
+            throw new IllegalStateException();
+        }
+        emitter.stringValue(context, key);
+        emitter.nullValue(NodeContext.ENTRY_VALUE);
+        if (context == NodeContext.FIRST_ENTRY_KEY) {
+            contexts.pop();
+            contexts.push(NodeContext.ENTRY_KEY);
+        }
         return this;
     }
 
@@ -325,6 +352,25 @@ public final class PropertyTreeEmitter {
             contexts.pop();
             contexts.push(NodeContext.ENTRY_KEY);
         } else if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
+            contexts.pop();
+            contexts.push(NodeContext.ELEMENT);
+        }
+        return this;
+    }
+
+    /**
+     * Emits an explicit {@code null} element in the current sequence.
+     *
+     * @return this property tree emitter
+     * @throws IllegalStateException if the current context is not inside a sequence
+     */
+    public PropertyTreeEmitter nullElement() {
+        var context = contexts.peek();
+        if (context != NodeContext.FIRST_ELEMENT && context != NodeContext.ELEMENT) {
+            throw new IllegalStateException();
+        }
+        emitter.nullValue(context);
+        if (context == NodeContext.FIRST_ELEMENT) {
             contexts.pop();
             contexts.push(NodeContext.ELEMENT);
         }
