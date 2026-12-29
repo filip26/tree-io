@@ -21,6 +21,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.apicatalog.tree.io.Tree.NodeContext;
 import com.apicatalog.tree.io.TreeEmitter;
@@ -126,28 +127,6 @@ public final class PropertyTreeEmitter {
     }
 
     /**
-     * Emits a string property by mapping the supplied object to a string. The
-     * property is omitted if the object or mapped value is {@code null}.
-     *
-     * @param <T>    the input object type
-     * @param key    the property key
-     * @param object the object to map
-     * @param map    the function that converts the object to a string
-     * @return this property tree emitter
-     */
-    public <T> PropertyTreeEmitter entry(String key, T object, Function<T, String> map) {
-        if (object == null) {
-            return this;
-        }
-        var value = map.apply(object);
-        if (value == null) {
-            return this;
-        }
-        entry(key, value);
-        return this;
-    }
-
-    /**
      * Emits a string-valued property. The property value must not be {@code null}.
      * Use {@link #nullEntry(String)} to emit an explicit null.
      *
@@ -165,14 +144,15 @@ public final class PropertyTreeEmitter {
     }
 
     /**
-     * Emits the property key and an explicit {@code null} value to the
-     * underlying emitter.
+     * Emits the property key and an explicit {@code null} value to the underlying
+     * emitter.
      *
      * @param key the non-null property key
      * @return this property tree emitter
      * @throws NullPointerException  if the key is {@code null}
      * @throws IllegalStateException if the current context does not accept a map
      *                               key
+     * @since 1.1.0
      */
     public PropertyTreeEmitter nullEntry(String key) {
         Objects.requireNonNull(key, "Property key must not be null.");
@@ -380,6 +360,7 @@ public final class PropertyTreeEmitter {
      *
      * @return this property tree emitter
      * @throws IllegalStateException if the current context is not inside a sequence
+     * @since 1.1.0
      */
     public PropertyTreeEmitter nullElement() {
         var context = contexts.peek();
@@ -519,8 +500,359 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
+    /**
+     * Emits a non-null string property by mapping the supplied object to a string.
+     * The property is omitted if the object or mapped value is {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a string
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapString(String key, T object, Function<T, String> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null string property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the string value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapString(String key, Supplier<String> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null integer property by mapping the supplied object to an
+     * integer. The property is omitted if the object or mapped value is
+     * {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to an integer
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapInteger(String key, T object, Function<T, Integer> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null integer property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the integer value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapInteger(String key, Supplier<Integer> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null long property by mapping the supplied object to a long. The
+     * property is omitted if the object or mapped value is {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a long
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapLong(String key, T object, Function<T, Long> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null long property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the long value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapLong(String key, Supplier<Long> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null BigInteger property by mapping the supplied object to a
+     * BigInteger. The property is omitted if the object or mapped value is
+     * {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a BigInteger
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapBigInteger(String key, T object, Function<T, BigInteger> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null BigInteger property using the supplied value. The property
+     * is omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the BigInteger value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapBigInteger(String key, Supplier<BigInteger> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null float property by mapping the supplied object to a float.
+     * The property is omitted if the object or mapped value is {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a float
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapFloat(String key, T object, Function<T, Float> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null float property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the float value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapFloat(String key, Supplier<Float> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null double property by mapping the supplied object to a double.
+     * The property is omitted if the object or mapped value is {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a double
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapDouble(String key, T object, Function<T, Double> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null double property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the double value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapDouble(String key, Supplier<Double> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null BigDecimal property by mapping the supplied object to a
+     * BigDecimal. The property is omitted if the object or mapped value is
+     * {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a BigDecimal
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapBigDecimal(String key, T object, Function<T, BigDecimal> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null BigDecimal property using the supplied value. The property
+     * is omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the BigDecimal value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapBigDecimal(String key, Supplier<BigDecimal> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null boolean property by mapping the supplied object to a
+     * boolean. The property is omitted if the object or mapped value is
+     * {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a boolean
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public <T> PropertyTreeEmitter mapBoolean(String key, T object, Function<T, Boolean> map) {
+        Objects.requireNonNull(key);
+        var value = map(object, map);
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * Emits a non-null boolean property using the supplied value. The property is
+     * omitted if the supplied value is {@code null}.
+     *
+     * @param key      the property key
+     * @param supplier the supplier of the boolean value
+     * @return this property tree emitter
+     * @since 1.1.0
+     */
+    public PropertyTreeEmitter mapBoolean(String key, Supplier<Boolean> supplier) {
+        Objects.requireNonNull(key);
+        var value = supplier.get();
+        if (value == null) {
+            return this;
+        }
+        entry(key, value);
+        return this;
+    }
+
+    /**
+     * @deprecated Use
+     *             {@code PropertyTreeEmitter#mapString(String, Object, Function)}
+     *             instead
+     * 
+     *             Emits a string property by mapping the supplied object to a
+     *             string. The property is omitted if the object or mapped value is
+     *             {@code null}.
+     *
+     * @param <T>    the input object type
+     * @param key    the property key
+     * @param object the object to map
+     * @param map    the function that converts the object to a string
+     * @return this property tree emitter
+     */
+    @Deprecated
+    public <T> PropertyTreeEmitter entry(String key, T object, Function<T, String> map) {
+        return mapString(key, object, map);
+    }
+
     private void emitKey(String key) {
         Objects.requireNonNull(key);
         emitter.stringValue(contexts.pop(), key);
+    }
+
+    private static <T, R> R map(T object, Function<T, R> map) {
+        if (object == null) {
+            return null;
+        }
+        return map.apply(object);
     }
 }
