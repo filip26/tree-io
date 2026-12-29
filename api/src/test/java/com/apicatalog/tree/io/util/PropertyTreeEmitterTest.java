@@ -19,7 +19,48 @@ import com.apicatalog.tree.io.java.NativeComposer;
 class PropertyTreeEmitterTest {
 
     @Test
-    void testExplicitNullEntries() {
+    void testNullStringProperty() {
+        var composer = new NativeComposer<Map<String, Object>>();
+
+        assertThrows(NullPointerException.class, () ->
+
+        Tree.newPropertyTree(composer).beginMap()
+                .nullEntry("email")
+                .entry("name", (String) null)
+                .nullEntry("address")
+                .endMap());
+    }
+
+    @Test
+    void testNullBigIntegerProperty() {
+        var composer = new NativeComposer<Map<String, Object>>();
+
+        assertThrows(NullPointerException.class, () ->
+
+        Tree.newPropertyTree(composer).beginMap()
+                .nullEntry("email")
+                .entry("phone", (BigInteger) null)
+                .entry("name", "Alice")
+                .nullEntry("address")
+                .endMap());
+    }
+
+    @Test
+    void testNullBigDecimalProperty() {
+        var composer = new NativeComposer<Map<String, Object>>();
+
+        assertThrows(NullPointerException.class, () ->
+
+        Tree.newPropertyTree(composer).beginMap()
+                .nullEntry("email")
+                .entry("phone", (BigDecimal) null)
+                .entry("name", "Alice")
+                .nullEntry("address")
+                .endMap());
+    }
+
+    @Test
+    void testExplicitNullProperty() {
         var composer = new NativeComposer<Map<String, Object>>();
 
         Tree.newPropertyTree(composer).beginMap()
@@ -96,6 +137,7 @@ class PropertyTreeEmitterTest {
         var composer = new NativeComposer<Map<String, Object>>();
         var emitter = Tree.newPropertyTree(composer).beginMap();
 
+        assertThrows(NullPointerException.class, () -> emitter.nullEntry(null));
         assertThrows(IllegalStateException.class, emitter::nullElement);
         emitter.beginSequence("items");
         assertThrows(IllegalStateException.class, () -> emitter.nullEntry("key"));
