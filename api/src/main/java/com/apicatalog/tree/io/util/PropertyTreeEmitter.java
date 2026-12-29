@@ -28,6 +28,10 @@ import com.apicatalog.tree.io.TreeEmitter;
 /**
  * Emits a property tree, represented by a map with string keys, through a
  * {@link TreeEmitter}.
+ * <p>
+ * Use {@link #nullEntry(String)} and {@link #nullElement()} for explicit nulls.
+ * The two-argument entry methods and the element methods reject null values.
+ * </p>
  */
 public final class PropertyTreeEmitter {
 
@@ -87,13 +91,13 @@ public final class PropertyTreeEmitter {
      * @return this property tree emitter
      * @throws IllegalStateException if the current context does not accept a map
      *                               key
-     * @throws NullPointerException  if the key is {@code null}     
+     * @throws NullPointerException  if the key is {@code null}
      */
     public PropertyTreeEmitter beginMap(String key, int dimension) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
         }
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         contexts.push(NodeContext.ENTRY_VALUE);
         beginMap(dimension);
         return this;
@@ -150,19 +154,19 @@ public final class PropertyTreeEmitter {
      * @param key   the property key
      * @param value the property value
      * @return this property tree emitter
-     * @throws NullPointerException if the key is {@code null}
+     * @throws NullPointerException if the key or value is {@code null}
      */
     public PropertyTreeEmitter entry(String key, String value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
-        emitter.stringValue(NodeContext.ENTRY_VALUE, Objects.requireNonNull(value));
+        Objects.requireNonNull(value);
+        emitKey(key);
+        emitter.stringValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
 
     /**
-     * Emits a property with an explicit {@code null} value. Unlike
-     * {@link #entry(String, String)} with a {@code null} value, this method
-     * forwards the key and a null event to the underlying emitter.
+     * Emits the property key and an explicit {@code null} value to the
+     * underlying emitter.
      *
      * @param key the non-null property key
      * @return this property tree emitter
@@ -194,7 +198,7 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key is {@code null}
      */
     public PropertyTreeEmitter entry(String key, boolean value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         emitter.booleanValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
@@ -209,7 +213,7 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key is {@code null}
      */
     public PropertyTreeEmitter entry(String key, int value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
@@ -224,7 +228,7 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key is {@code null}
      */
     public PropertyTreeEmitter entry(String key, long value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
@@ -240,8 +244,9 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key or value is {@code null}
      */
     public PropertyTreeEmitter entry(String key, BigInteger value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
-        emitter.numericValue(NodeContext.ENTRY_VALUE, Objects.requireNonNull(value));
+        Objects.requireNonNull(value);
+        emitKey(key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
@@ -255,7 +260,7 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key is {@code null}
      */
     public PropertyTreeEmitter entry(String key, float value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
@@ -270,7 +275,7 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key is {@code null}
      */
     public PropertyTreeEmitter entry(String key, double value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
+        emitKey(key);
         emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
@@ -285,8 +290,9 @@ public final class PropertyTreeEmitter {
      * @throws NullPointerException if the key or value is {@code null}
      */
     public PropertyTreeEmitter entry(String key, BigDecimal value) {
-        emitter.stringValue(contexts.pop(), Objects.requireNonNull(key));
-        emitter.numericValue(NodeContext.ENTRY_VALUE, Objects.requireNonNull(value));
+        Objects.requireNonNull(value);
+        emitKey(key);
+        emitter.numericValue(NodeContext.ENTRY_VALUE, value);
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
@@ -319,6 +325,7 @@ public final class PropertyTreeEmitter {
      * @return this property tree emitter
      * @throws IllegalStateException if the current context does not accept a map
      *                               key
+     * @throws NullPointerException  if the key is {@code null}
      */
     public PropertyTreeEmitter beginSequence(String key) {
         return beginSequence(key, -1);
@@ -332,12 +339,13 @@ public final class PropertyTreeEmitter {
      * @return this property tree emitter
      * @throws IllegalStateException if the current context does not accept a map
      *                               key
+     * @throws NullPointerException  if the key is {@code null}
      */
     public PropertyTreeEmitter beginSequence(String key, int dimension) {
         if (NodeContext.ENTRY_KEY != contexts.peek() && NodeContext.FIRST_ENTRY_KEY != contexts.peek()) {
             throw new IllegalStateException();
         }
-        emitter.stringValue(contexts.pop(), key);
+        emitKey(key);
         contexts.push(NodeContext.ENTRY_VALUE);
         beginSequence(dimension);
         return this;
@@ -389,9 +397,10 @@ public final class PropertyTreeEmitter {
      *
      * @param element the element value
      * @return this property tree emitter
+     * @throws NullPointerException if the element is {@code null}
      */
     public PropertyTreeEmitter element(String element) {
-        emitter.stringValue(contexts.peek(), element);
+        emitter.stringValue(contexts.peek(), Objects.requireNonNull(element));
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
             contexts.pop();
             contexts.push(NodeContext.ELEMENT);
@@ -434,9 +443,10 @@ public final class PropertyTreeEmitter {
      *
      * @param element the element value
      * @return this property tree emitter
+     * @throws NullPointerException if the element is {@code null}
      */
     public PropertyTreeEmitter element(BigInteger element) {
-        emitter.numericValue(contexts.peek(), element);
+        emitter.numericValue(contexts.peek(), Objects.requireNonNull(element));
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
             contexts.pop();
             contexts.push(NodeContext.ELEMENT);
@@ -479,9 +489,10 @@ public final class PropertyTreeEmitter {
      *
      * @param element the element value
      * @return this property tree emitter
+     * @throws NullPointerException if the element is {@code null}
      */
     public PropertyTreeEmitter element(BigDecimal element) {
-        emitter.numericValue(contexts.peek(), element);
+        emitter.numericValue(contexts.peek(), Objects.requireNonNull(element));
         if (NodeContext.FIRST_ELEMENT == contexts.peek()) {
             contexts.pop();
             contexts.push(NodeContext.ELEMENT);
@@ -502,5 +513,10 @@ public final class PropertyTreeEmitter {
             contexts.push(NodeContext.ELEMENT);
         }
         return this;
+    }
+
+    private void emitKey(String key) {
+        Objects.requireNonNull(key);
+        emitter.stringValue(contexts.pop(), key);
     }
 }
