@@ -23,33 +23,43 @@ import com.apicatalog.tree.io.Tree.NodeType;
  * structure.
  * <p>
  * This interface provides a stateful view of the current traversal or parsing
- * position. Accessor methods are valid only when the cursor is positioned on a
- * node type compatible with the requested data.
+ * position. Callers are responsible for ensuring that the current node type
+ * is valid for the accessor they invoke. If this precondition is not met,
+ * the behavior of the accessor is undefined.
  * </p>
  */
 public interface TreeCursor {
 
     /**
      * Retrieves the numeric value at the current cursor position.
+     * <p>
+     * This method is only valid when {@link #nodeType()} is
+     * {@link NodeType#NUMBER}. Otherwise, the behavior is undefined.
+     * </p>
      *
      * @return the numeric value as a Number
-     * @throws IllegalStateException if the current node is not a NUMBER type
      */
     Number numberValue();
 
     /**
      * Retrieves the string value at the current cursor position.
+     * <p>
+     * This method is only valid when {@link #nodeType()} is
+     * {@link NodeType#STRING}. Otherwise, the behavior is undefined.
+     * </p>
      *
      * @return the string value
-     * @throws IllegalStateException if the current node is not a STRING type
      */
     String stringValue();
 
     /**
      * Retrieves the binary data at the current cursor position.
+     * <p>
+     * This method is only valid when {@link #nodeType()} is
+     * {@link NodeType#BINARY}. Otherwise, the behavior is undefined.
+     * </p>
      *
      * @return a byte array containing the binary payload
-     * @throws IllegalStateException if the current node is not a BINARY type
      */
     byte[] binaryValue();
 
@@ -71,13 +81,12 @@ public interface TreeCursor {
      * Returns the number of entries or elements contained in the current structural
      * node.
      * <p>
-     * This method is only valid when the current {@link #nodeType()} represents a
-     * collection (e.g., MAP or SEQUENCE).
+     * This method is only valid when {@link #nodeType()} is {@link NodeType#MAP}
+     * or {@link NodeType#SEQUENCE}. Otherwise, the behavior is undefined.
      * </p>
      *
      * @return the number of entries in a MAP or elements in a SEQUENCE, or
-     *         {@code -1} when undefined
-     * @throws IllegalStateException if the current node is not a MAP or SEQUENCE
+     *         {@code -1} when the size is unknown
      */
     default long dimension() {
         return -1;
