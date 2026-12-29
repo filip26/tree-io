@@ -148,8 +148,8 @@ public final class PropertyTreeEmitter {
     }
 
     /**
-     * Emits a string-valued property. The property value must not be
-     * {@code null}. Use {@link #nullEntry(String)} to emit an explicit null.
+     * Emits a string-valued property. The property value must not be {@code null}.
+     * Use {@link #nullEntry(String)} to emit an explicit null.
      *
      * @param key   the property key
      * @param value the property value
@@ -170,8 +170,9 @@ public final class PropertyTreeEmitter {
      *
      * @param key the non-null property key
      * @return this property tree emitter
-     * @throws NullPointerException if the key is {@code null}
-     * @throws IllegalStateException if the current context does not accept a map key
+     * @throws NullPointerException  if the key is {@code null}
+     * @throws IllegalStateException if the current context does not accept a map
+     *                               key
      */
     public PropertyTreeEmitter nullEntry(String key) {
         Objects.requireNonNull(key, "Property key must not be null.");
@@ -180,8 +181,10 @@ public final class PropertyTreeEmitter {
         if (context != NodeContext.FIRST_ENTRY_KEY && context != NodeContext.ENTRY_KEY) {
             throw new IllegalStateException();
         }
+
         emitter.stringValue(context, key);
         emitter.nullValue(NodeContext.ENTRY_VALUE);
+
         if (context == NodeContext.FIRST_ENTRY_KEY) {
             contexts.pop();
             contexts.push(NodeContext.ENTRY_KEY);
@@ -218,7 +221,7 @@ public final class PropertyTreeEmitter {
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
-    
+
     /**
      * Emits a numeric property with a {@code long} value.
      *
@@ -234,7 +237,6 @@ public final class PropertyTreeEmitter {
         return this;
     }
 
-    
     /**
      * Emits a numeric property with a {@link BigInteger} value.
      *
@@ -265,7 +267,7 @@ public final class PropertyTreeEmitter {
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
-    
+
     /**
      * Emits a numeric property with a {@code double} value.
      *
@@ -280,7 +282,7 @@ public final class PropertyTreeEmitter {
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
-    
+
     /**
      * Emits a numeric property with a {@link BigDecimal} value.
      *
@@ -296,7 +298,7 @@ public final class PropertyTreeEmitter {
         contexts.push(NodeContext.ENTRY_KEY);
         return this;
     }
-    
+
     /**
      * Begins a sequence with an unspecified dimension.
      *
@@ -422,7 +424,7 @@ public final class PropertyTreeEmitter {
         }
         return this;
     }
-    
+
     /**
      * Emits a numeric element with a {@code long} value in the current sequence.
      *
@@ -437,9 +439,10 @@ public final class PropertyTreeEmitter {
         }
         return this;
     }
-    
+
     /**
-     * Emits a numeric element with a {@link BigInteger} value in the current sequence.
+     * Emits a numeric element with a {@link BigInteger} value in the current
+     * sequence.
      *
      * @param element the element value
      * @return this property tree emitter
@@ -485,7 +488,8 @@ public final class PropertyTreeEmitter {
     }
 
     /**
-     * Emits a numeric element with a {@link BigDecimal} value in the current sequence.
+     * Emits a numeric element with a {@link BigDecimal} value in the current
+     * sequence.
      *
      * @param element the element value
      * @return this property tree emitter
