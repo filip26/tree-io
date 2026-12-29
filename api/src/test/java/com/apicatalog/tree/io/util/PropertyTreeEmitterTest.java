@@ -1,12 +1,14 @@
 package com.apicatalog.tree.io.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -144,5 +146,72 @@ class PropertyTreeEmitterTest {
         emitter.element("a").endSequence().endMap();
 
         assertEquals(Map.of("items", List.of("a")), composer.compose());
+    }
+
+    @Test
+    void testMapping() {
+        var composer = new NativeComposer<Map<String, Object>>();
+
+        var now = Instant.now();
+
+        Tree.newPropertyTree(composer).beginMap()
+                .mapString("s1", () -> "v1")
+                .mapString("s2", () -> null)
+                .mapString("s3", now, Instant::toString)
+                .mapString("s4", now, m -> null)
+                .mapString("s5", null, Instant::toString)
+
+                .mapBoolean("b1", () -> true)
+                .mapBoolean("b2", () -> null)
+                .mapBoolean("b3", "false", Boolean::valueOf)
+                .mapBoolean("b4", "false", m -> null)
+                .mapBoolean("b5", (String) null, Boolean::valueOf)
+
+                .mapInteger("i1", () -> 1)
+                .mapInteger("i2", () -> null)
+                .mapInteger("i3", "3", Integer::valueOf)
+                .mapInteger("i4", "4", m -> null)
+                .mapInteger("i5", (Integer) null, Integer::valueOf)
+
+                .mapBigInteger("bi1", () -> BigInteger.ONE)
+                .mapBigInteger("bi2", () -> null)
+                .mapBigInteger("bi3", 3l, BigInteger::valueOf)
+                .mapBigInteger("bi4", 4l, m -> null)
+                .mapBigInteger("bi5", (Long) null, BigInteger::valueOf)
+
+                .mapDouble("d1", () -> 1.0)
+                .mapDouble("d2", () -> null)
+                .mapDouble("d3", "3.0", Double::valueOf)
+                .mapDouble("d4", "4.0", m -> null)
+                .mapDouble("d5", (String) null, Double::valueOf)
+
+                .mapBigDecimal("bd1", () -> BigDecimal.ONE)
+                .mapBigDecimal("bd2", () -> null)
+                .mapBigDecimal("bd3", 3.0, BigDecimal::valueOf)
+                .mapBigDecimal("bd4", 4.0, m -> null)
+                .mapBigDecimal("bd5", (Double) null, BigDecimal::valueOf)
+
+                .endMap();
+
+        var result = composer.compose();
+        assertEquals(12, result.size());
+
+        assertEquals("v1", result.get("s1"));
+        assertEquals(now.toString(), result.get("s3"));
+
+        assertTrue((boolean) result.get("b1"));
+        assertFalse((boolean) result.get("b3"));
+
+        assertEquals(1, result.get("i1"));
+        assertEquals(3, result.get("i3"));
+
+        assertEquals(BigInteger.ONE, result.get("bi1"));
+        assertEquals(BigInteger.valueOf(3l), result.get("bi3"));
+
+        assertEquals(1.0, result.get("d1"));
+        assertEquals(3.0, result.get("d3"));
+
+        assertEquals(BigDecimal.ONE, result.get("bd1"));
+        assertEquals(BigDecimal.valueOf(3.0), result.get("bd3"));
     }
 }

@@ -142,7 +142,31 @@ public final class NativeComposer<T> implements TreeComposer<T>, TreeProcessor {
     }
 
     @Override
+    public void numericValue(NodeContext context, int value) {
+        stack.push(value);
+        next(context);
+    }
+
+    @Override
+    public void numericValue(NodeContext context, long value) {
+        stack.push(value);
+        next(context);
+    }
+
+    @Override
     public void numericValue(NodeContext context, BigInteger value) {
+        stack.push(value);
+        next(context);
+    }
+
+    @Override
+    public void numericValue(NodeContext context, float value) {
+        stack.push(value);
+        next(context);
+    }
+
+    @Override
+    public void numericValue(NodeContext context, double value) {
         stack.push(value);
         next(context);
     }
